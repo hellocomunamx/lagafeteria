@@ -313,7 +313,7 @@ export default async function Pedido({
                 <dd className="font-semibold">{pesos(Number(pedido.subtotal))}</dd>
               </div>
             )}
-            {prepago || soloDigital ? null : (
+            {soloDigital || (prepago && !Number(pedido.envio)) ? null : (
               <div className="flex justify-between gap-3">
                 <dt>Envío</dt>
                 <dd>{Number(pedido.envio) ? pesos(Number(pedido.envio)) : pedido.envio_de_saldo ? "De tu saldo" : "Gratis"}</dd>
