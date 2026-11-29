@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { carritoMaximoPiezas, cotizarCarrito } from "@/lib/carrito";
 import { cambiarPiezas, quitarDelCarrito, useCarrito, vaciarCarrito } from "@/lib/carrito-navegador";
 import { pago, soloTransferencia } from "@/lib/pedidos/reglas";
-import { notaIva, paqueteDistinto, paqueteSaldoIguales, paqueteVigenciaMeses, pesos, textoEnviosIncluidos } from "@/lib/precios";
+import { envio as tarifaEnvio, notaIva, paqueteDistinto, paqueteSaldoIguales, paqueteVigenciaMeses, pesos, textoEnviosIncluidos } from "@/lib/precios";
 import { entregaTexto } from "@/lib/site";
 import { comprarCarrito } from "./acciones";
 
@@ -132,8 +132,25 @@ export function Carrito({ estado }: { estado: EstadoCompra }) {
                       ))}
                     </ul>
                   </div>
-                  <p className="font-titulos text-xl font-extrabold">{pesos(a.subtotal)}</p>
+                  <p className="font-titulos text-xl font-extrabold">{pesos(a.subtotal + a.envio)}</p>
                 </div>
+                {a.envioCotizado ? (
+                  <dl className="mt-3 space-y-1 border-t border-linea pt-3 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt>Gafetes</dt>
+                      <dd>{pesos(a.subtotal)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt>Envío a todo México</dt>
+                      <dd>{a.envioCotizado.gratis ? "Gratis" : pesos(a.envio)}</dd>
+                    </div>
+                    <p className="text-xs text-gris">
+                      {a.envioCotizado.gratis
+                        ? `Tu envío es gratis porque tus gafetes suman ${pesos(tarifaEnvio.gratisDesde)} o más antes de IVA.`
+                        : `Envío gratis desde ${pesos(tarifaEnvio.gratisDesde)} antes de IVA: te faltan ${pesos(a.envioCotizado.falta)}.`}
+                    </p>
+                  </dl>
+                ) : null}
                 <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
                   {original?.tipo === "gafetes" ? (
                     <label className="flex items-center gap-2">
@@ -187,12 +204,24 @@ export function Carrito({ estado }: { estado: EstadoCompra }) {
         <p className="mt-1 font-titulos text-3xl font-extrabold">
           {c.piezas.toLocaleString("es-MX")} {c.piezas === 1 ? "gafete" : "gafetes"}
         </p>
-        {c.envios ? (
+        {c.enviosIncluidos ? (
           <p className="text-sm text-gris">
-            y {textoEnviosIncluidos(c.envios)}
+            y {textoEnviosIncluidos(c.enviosIncluidos)} en tus paquetes
           </p>
         ) : null}
         <dl className="mt-4 space-y-2 text-sm">
+          {c.articulos.some((a) => a.envioCotizado) ? (
+            <>
+              <div className="flex justify-between gap-3">
+                <dt>Gafetes</dt>
+                <dd>{pesos(c.gafetes)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt>Envío</dt>
+                <dd>{c.envio ? pesos(c.envio) : "Gratis"}</dd>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between gap-3">
             <dt>Subtotal</dt>
             <dd className="font-semibold">{pesos(c.subtotal)}</dd>

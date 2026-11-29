@@ -42,10 +42,16 @@ export type ArticuloCotizado = {
   detalle: string[];
   /** Gafetes que trae. */
   piezas: number;
-  /** Envíos que trae. */
+  /** Envíos que deja en el saldo. */
   envios: number;
-  /** Importe antes de IVA. */
+  /** De esos, los que ya vienen dentro del precio de un paquete. */
+  enviosIncluidos: number;
+  /** Importe de los gafetes, antes de IVA y sin el envío. */
   subtotal: number;
+  /** Envío cobrado aparte (gafetes del cotizador), antes de IVA. 0 si es gratis o va en el paquete. */
+  envio: number;
+  /** Gafetes impresos del cotizador: si su envío sale gratis o cuánto le falta para que salga. */
+  envioCotizado: { gratis: boolean; falta: number } | null;
   saldos: SaldoNuevo[];
 };
 
@@ -117,11 +123,14 @@ export function cotizarArticulo(a: ArticuloCarrito): ArticuloCotizado | null {
         impreso
           ? `${caras(a.dosCaras)}, ${nombreMaterial(a.material)}${digital ? ", con su versión digital" : ""}: ${pesos(c.porPieza)} por pieza`
           : `En el celular, con código QR verificable: ${pesos(c.porPieza)} por pieza, pago único`,
-        impreso ? (c.envioGratis ? "Incluye 1 envío gratis" : `Incluye 1 envío (${pesos(c.envio)})`) : "Sin envío: se activan en tu plataforma",
+        ...(impreso ? (c.envioGratis ? ["Con envío gratis"] : []) : ["Sin envío: se activan en tu plataforma"]),
       ],
       piezas,
       envios: impreso ? 1 : 0,
-      subtotal: c.subtotal + c.envio,
+      enviosIncluidos: 0,
+      subtotal: c.subtotal,
+      envio: c.envio,
+      envioCotizado: impreso ? { gratis: c.envioGratis, falta: c.faltaParaEnvioGratis } : null,
       saldos: [
         ...(impreso ? [{ concepto: "gafetes" as const, cantidad: piezas, dosCaras: a.dosCaras, material: a.material }] : []),
         ...(digital ? [{ concepto: "digitales" as const, cantidad: piezas }] : []),
@@ -137,7 +146,10 @@ export function cotizarArticulo(a: ArticuloCarrito): ArticuloCotizado | null {
       detalle: [`Una cara, PVC estándar: ${pesos(p.porPieza)} por pieza`, `Incluye ${textoEnvios(p.envios)}`, "Sin gafete digital"],
       piezas: p.piezas,
       envios: p.envios,
+      enviosIncluidos: p.envios,
       subtotal: precioPaquete(p),
+      envio: 0,
+      envioCotizado: null,
       saldos: [
         { concepto: "gafetes", cantidad: p.piezas, dosCaras: false, material: "estandar" },
         { concepto: "envios", cantidad: p.envios },
@@ -157,7 +169,10 @@ export function cotizarArticulo(a: ArticuloCarrito): ArticuloCotizado | null {
     ],
     piezas: c.piezas,
     envios: c.envios,
+    enviosIncluidos: c.envios,
     subtotal: c.subtotal,
+    envio: 0,
+    envioCotizado: null,
     saldos: [
       ...c.renglones.map((r) => ({ concepto: "gafetes" as const, cantidad: r.piezas, dosCaras: r.dosCaras, material: r.material.id })),
       { concepto: "envios", cantidad: c.envios },
@@ -169,6 +184,13 @@ export type CarritoCotizado = {
   articulos: (ArticuloCotizado & { id: string })[];
   piezas: number;
   envios: number;
+  /** Envíos que ya vienen dentro del precio de los paquetes. */
+  enviosIncluidos: number;
+  /** Importe de los gafetes, antes de IVA. */
+  gafetes: number;
+  /** Envío cobrado aparte, antes de IVA. */
+  envio: number;
+  /** Gafetes + envío, antes de IVA. */
   subtotal: number;
   iva: number;
   total: number;
@@ -182,7 +204,9 @@ export function cotizarCarrito(articulos: ArticuloCarrito[]): CarritoCotizado {
     return c ? [{ ...c, id: a.id }] : [];
   });
   const piezas = cotizados.reduce((s, a) => s + a.piezas, 0);
-  const subtotal = cotizados.reduce((s, a) => s + a.subtotal, 0);
+  const gafetes = cotizados.reduce((s, a) => s + a.subtotal, 0);
+  const envio = cotizados.reduce((s, a) => s + a.envio, 0);
+  const subtotal = gafetes + envio;
   const iva = Math.round(subtotal * tasaIva * 100) / 100;
   let problema: string | null = null;
   if (cotizados.length > carritoMaximoArticulos) problema = `Tu carrito puede llevar hasta ${carritoMaximoArticulos} artículos.`;
@@ -193,6 +217,9 @@ export function cotizarCarrito(articulos: ArticuloCarrito[]): CarritoCotizado {
     articulos: cotizados,
     piezas,
     envios: cotizados.reduce((s, a) => s + a.envios, 0),
+    enviosIncluidos: cotizados.reduce((s, a) => s + a.enviosIncluidos, 0),
+    gafetes,
+    envio,
     subtotal,
     iva,
     total: Math.round((subtotal + iva) * 100) / 100,
