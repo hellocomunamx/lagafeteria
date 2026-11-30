@@ -105,14 +105,18 @@ export async function procesarAviso(servicio: Servicio, aviso: AvisoStripe): Pro
         (await pedidoPor(servicio, "id", texto(metadatos.pedido_id))) ?? (await pedidoPor(servicio, "stripe_sesion", texto(o.id)));
       if (!pedido) return "sin_pedido";
       // La ficha venció o la transferencia no llegó: el pedido vuelve a estar por pagar.
+      // Solo si el aviso es del cobro vigente: el de una ficha que el cliente ya
+      // anuló para pagar de otra forma no debe tumbar la ficha nueva.
       const { data: movido, error } = await servicio
         .from("pedidos")
         .update({ estado: "por_pagar", stripe_sesion: null, stripe_url: null, stripe_pago: null, ficha_url: null, metodo: null })
         .eq("id", pedido.id)
         .eq("estado", "pago_en_proceso")
+        .eq("stripe_sesion", texto(o.id) ?? "")
         .select("id");
       if (error) throw new Error(error.message);
-      if (movido?.length) await anotar(servicio, pedido.id, "pago_no_llego", { sesion: texto(o.id) });
+      if (!movido?.length) return "cobro_anterior";
+      await anotar(servicio, pedido.id, "pago_no_llego", { sesion: texto(o.id) });
       return "pago_no_llego";
     }
 
