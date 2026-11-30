@@ -130,7 +130,8 @@ async function crearSesionCobro(
       client_reference_id: pedido.id,
       success_url: `${regreso}?pago=listo`,
       cancel_url: `${regreso}?pago=pendiente`,
-      payment_method_types: metodos,
+      // Desde la API 2026-09-30.endive, Checkout ya no acepta `payment_method_types`.
+      allowed_payment_method_types: metodos,
       payment_method_options: {
         // Tarjeta: pide autenticación 3D Secure siempre que la admita y deja el cargo solo
         // autorizado, para los minutos de gracia. Se cobra después, en `cobrarAutorizados`.
