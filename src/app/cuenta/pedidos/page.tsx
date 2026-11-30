@@ -104,7 +104,16 @@ export default async function Pedidos() {
                     <Link href={`/cuenta/pedidos/${p.id}`} className="font-semibold text-rojo underline underline-offset-4">
                       {p.folio}
                     </Link>
-                    {p.tipo === "prepago" ? <span className="ml-2 text-xs text-gris">Se suma a tu saldo</span> : null}
+                    {p.tipo === "prepago" ? (
+                      <span className="mt-0.5 block text-xs text-gris">
+                        Gafetes por diseñar
+                        {p.estado === "por_pagar" || p.estado === "pago_en_proceso" || p.estado === "autorizado"
+                          ? " · Paso 1: pagar"
+                          : p.estado === "pagado"
+                            ? " · Paso 2: tu diseño y tu equipo"
+                            : ""}
+                      </span>
+                    ) : null}
                   </th>
                   <td className="px-4 py-3 whitespace-nowrap text-gris">{fechaLarga(p.creado_en)}</td>
                   <td className="px-4 py-3 text-right">{p.piezas.toLocaleString("es-MX")}</td>

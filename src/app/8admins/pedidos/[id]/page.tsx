@@ -128,7 +128,7 @@ export default async function Pedido({
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-extrabold">
-          {prepago ? "Compra de saldo" : "Pedido"} {pedido.folio}
+          {prepago ? "Gafetes por diseñar" : "Pedido"} {pedido.folio}
         </h1>
         <EstadoPedido valor={pedido.estado} />
       </div>
