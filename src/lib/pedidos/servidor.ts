@@ -90,6 +90,23 @@ export async function abrirCobro(
     if (previa?.status === "open" && previa.url) return previa.url;
   }
 
+  try {
+    return await crearSesionCobro(servicio, pedido, empresa, correo);
+  } catch (e) {
+    // Se guarda por qué falló, para verlo en el panel sin tener que buscar en Stripe.
+    const error = e instanceof ErrorStripe ? e : new ErrorStripe(e instanceof Error ? e.message : String(e), 0);
+    console.error(`No se pudo abrir el cobro de ${pedido.folio}:`, error.estado, error.codigo, error.message);
+    await anotar(servicio, pedido.id, "pagina_pago_fallida", { mensaje: error.message, estado: error.estado, codigo: error.codigo ?? null }).catch(() => null);
+    throw error;
+  }
+}
+
+async function crearSesionCobro(
+  servicio: Servicio,
+  pedido: Pedido,
+  empresa: { id: string; nombre: string },
+  correo: string | null,
+): Promise<string> {
   const cliente = await clienteDe(servicio, empresa, correo);
   const intento = pedido.intento + 1;
   await servicio.from("pedidos").update({ intento }).eq("id", pedido.id);

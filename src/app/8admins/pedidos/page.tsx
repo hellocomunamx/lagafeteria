@@ -113,7 +113,7 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                     <Link href={`${RUTA_ADMIN}/pedidos/${p.id}`} className="font-semibold text-rojo underline underline-offset-4">
                       {p.folio}
                     </Link>
-                    {p.tipo === "prepago" ? <span className="ml-2 text-xs text-gris">Compra prepagada</span> : null}
+                    {p.tipo === "prepago" ? <span className="ml-2 text-xs text-gris">Compra de saldo</span> : null}
                     {p.disputa === "abierta" ? <span className={marca}>Disputa abierta</span> : null}
                     {p.estado === "pagado" && requiereRevision(p) && !p.revisado_en ? <span className={marca}>Revisar antes de producir</span> : null}
                   </th>
