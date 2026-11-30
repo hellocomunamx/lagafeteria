@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { etiquetaMotivo } from "@/lib/pedidos/predeterminados";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelarPedido, pagarPedido } from "@/app/cuenta/pedidos/acciones";
+import { cambiarFormaDePago, cancelarPedido, pagarPedido } from "@/app/cuenta/pedidos/acciones";
 import { Confirmar } from "@/components/cuenta/Confirmar";
 import { Bloque } from "@/components/cuenta/Entrada";
 import { EstadoPedido } from "@/components/cuenta/EstadoPedido";
@@ -131,6 +131,11 @@ export default async function Pedido({
           <strong>Tu {nombre.toLowerCase()} quedó guardad{prepago ? "a" : "o"}, pero no pudimos abrir la página de pago.</strong> Intenta de nuevo con el botón de pagar. Si sigue
           fallando, escríbenos desde <Link href="/contacto" className="font-semibold underline underline-offset-4">contacto</Link>.
         </p>
+      ) : regreso === "ya_llego" ? (
+        <p role="alert" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Ya no se puede cambiar: tu pago ya va en camino.</strong> En cuanto se confirme, lo verás aquí. Si necesitas ayuda, escríbenos desde{" "}
+          <Link href="/contacto" className="font-semibold underline underline-offset-4">contacto</Link>.
+        </p>
       ) : regreso === "listo" && estado === "por_pagar" ? (
         <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
           <strong>Estamos confirmando tu pago.</strong> Suele tardar unos segundos. Vuelve a cargar esta página en un momento.
@@ -177,10 +182,37 @@ export default async function Pedido({
                 ? `Paga tu ficha en cualquier OXXO. Vence a los ${pago.diasFichaOxxo} días; el pago se refleja en unas horas.`
                 : "Haz la transferencia con la CLABE y la referencia que te dimos. Normalmente se refleja en minutos."}
             </p>
-            {pedido.ficha_url ? (
-              <a href={pedido.ficha_url} target="_blank" rel="noopener" className={claseBotonSecundario}>
-                {pedido.metodo === "oxxo" ? "Ver mi ficha de OXXO" : "Ver los datos de la transferencia"}
-              </a>
+            <div className="flex flex-wrap items-center gap-4">
+              {pedido.ficha_url ? (
+                <a href={pedido.ficha_url} target="_blank" rel="noopener" className={claseBotonSecundario}>
+                  {pedido.metodo === "oxxo" ? "Ver mi ficha de OXXO" : "Ver los datos de la transferencia"}
+                </a>
+              ) : null}
+              {administra ? (
+                <>
+                  <form action={cambiarFormaDePago}>
+                    <input type="hidden" name="id" value={pedido.id} />
+                    <button type="submit" className="font-semibold text-rojo underline underline-offset-4">
+                      Mejor pagar de otra forma
+                    </button>
+                  </form>
+                  <Confirmar
+                    accion={cancelarPedido}
+                    id={pedido.id}
+                    texto={prepago ? "Cancelar compra" : "Cancelar pedido"}
+                    confirmar={prepago ? "Sí, cancelar esta compra" : "Sí, cancelar este pedido"}
+                  >
+                    {pedido.metodo === "oxxo" ? "Tu ficha de OXXO deja de servir" : "Los datos de la transferencia dejan de servir"} y no se cobra
+                    nada.{prepago ? "" : " Si usaba tu saldo, regresa a tu saldo."}
+                  </Confirmar>
+                </>
+              ) : null}
+            </div>
+            {administra ? (
+              <p className="text-xs text-gris">
+                Si cambias de forma de pago, {pedido.metodo === "oxxo" ? "tu ficha deja de servir" : "esos datos dejan de servir"} y eliges otra: tarjeta,
+                OXXO o transferencia.
+              </p>
             ) : null}
           </div>
         ) : null}

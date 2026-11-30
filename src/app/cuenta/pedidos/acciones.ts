@@ -19,7 +19,7 @@ import {
   sigueEnGracia,
   soloTransferencia,
 } from "@/lib/pedidos/reglas";
-import { abrirCobro, anotar, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
+import { abrirCobro, anotar, anularPagoPendiente, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
 import { cotizarPedido, esModalidad, llevaDigital, llevaImpreso } from "@/lib/pedidos/digital";
 import { stripeActivo } from "@/lib/stripe";
 import { clienteServicio } from "@/lib/supabase/publico";
@@ -282,6 +282,29 @@ export async function crearPedido(entrada: EntradaPedido): Promise<{ url?: strin
   }
 }
 
+/**
+ * Generó ficha de OXXO o datos de transferencia y prefiere pagar de otra forma:
+ * se anula lo pendiente en Stripe y el pedido vuelve a estar por pagar.
+ */
+export async function cambiarFormaDePago(d: FormData) {
+  const { usuario, empresa, administra } = await requerirEmpresa();
+  const id = String(d.get("id") ?? "");
+  const servicio = clienteServicio();
+  if (!administra || !servicio || !UUID.test(id)) redirect(`/cuenta/pedidos/${id}`);
+  const { data: pedido } = await servicio.from("pedidos").select("*").eq("id", id).eq("empresa_id", empresa.id).maybeSingle();
+  if (!pedido || pedido.estado !== "pago_en_proceso") redirect(`/cuenta/pedidos/${id}`);
+  if (!(await anularPagoPendiente(pedido))) redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
+  const { data: movido } = await servicio
+    .from("pedidos")
+    .update({ estado: "por_pagar", stripe_sesion: null, stripe_url: null, stripe_pago: null, ficha_url: null, metodo: null })
+    .eq("id", id)
+    .eq("estado", "pago_en_proceso")
+    .select("id");
+  if (movido?.length) await anotar(servicio, id, "ficha_anulada", { metodo: pedido.metodo }, usuario.id);
+  revalidatePath("/cuenta", "layout");
+  redirect(`/cuenta/pedidos/${id}`);
+}
+
 /** Manda a pagar un pedido que sigue por pagar. */
 export async function pagarPedido(d: FormData) {
   const { usuario, empresa, administra } = await requerirEmpresa();
@@ -311,14 +334,27 @@ export async function cancelarPedido(d: FormData) {
     if (sigueEnGracia(pedido.gracia_hasta)) {
       await cancelarAutorizado(servicio, pedido, usuario.id, "empresa");
     }
-  } else if (pedido.estado === "por_pagar") {
-    // Primero se cierra el cobro, para que no se pueda pagar un pedido cancelado.
-    await cerrarCobro(pedido);
+  } else if (pedido.estado === "por_pagar" || pedido.estado === "pago_en_proceso") {
+    // Primero se cierra el cobro (y se anula la ficha de OXXO o la transferencia
+    // pendiente), para que no se pueda pagar un pedido cancelado.
+    if (pedido.estado === "pago_en_proceso") {
+      if (!(await anularPagoPendiente(pedido))) redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
+    } else {
+      await cerrarCobro(pedido);
+    }
     const { data: movido } = await servicio
       .from("pedidos")
-      .update({ estado: "cancelado", cancelado_en: new Date().toISOString(), stripe_sesion: null, stripe_url: null })
+      .update({
+        estado: "cancelado",
+        cancelado_en: new Date().toISOString(),
+        stripe_sesion: null,
+        stripe_url: null,
+        stripe_pago: null,
+        ficha_url: null,
+        metodo: null,
+      })
       .eq("id", id)
-      .eq("estado", "por_pagar")
+      .eq("estado", pedido.estado)
       .select("id");
     if (movido?.length) {
       await servicio.from("gafetes").update({ estado: "cancelado" }).eq("pedido_id", id);

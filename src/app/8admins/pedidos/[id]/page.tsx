@@ -39,6 +39,7 @@ const EVENTOS: Record<string, string> = {
   creado: "La empresa hizo el pedido",
   cobro_abierto: "Se abrió la página de pago",
   pagina_pago_fallida: "Stripe no abrió la página de pago",
+  ficha_anulada: "El cliente anuló su ficha o transferencia para pagar de otra forma",
   pago_en_proceso: "Se generó la ficha o los datos de transferencia",
   autorizado: "La tarjeta autorizó el pago; empezaron los minutos de gracia",
   pagado: "Stripe confirmó el pago",

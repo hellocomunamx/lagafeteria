@@ -7,7 +7,7 @@ import { RUTA_ADMIN } from "@/lib/admin/ruta";
 import { pesos } from "@/lib/precios";
 import { site, urlAbsoluta } from "@/lib/site";
 import { escapar } from "@/lib/solicitudes";
-import { centavos, ErrorStripe, stripe } from "@/lib/stripe";
+import { centavos, ErrorStripe, pagoIncrustado, stripe } from "@/lib/stripe";
 import type { SaldoNuevo } from "@/lib/carrito";
 import type { MaterialId } from "@/lib/materiales";
 import { paqueteVigenciaMeses } from "@/lib/precios";
@@ -51,7 +51,7 @@ async function avisarInterno(asunto: string, lineas: string[], pedidoId: string)
 // Cobro
 // ---------------------------------------------------------------------------
 
-type SesionStripe = { id: string; url?: string | null; status?: string };
+type SesionStripe = { id: string; url?: string | null; status?: string; client_secret?: string | null };
 
 /** El cliente de Stripe de la empresa; lo crea la primera vez. */
 async function clienteDe(servicio: Servicio, empresa: { id: string; nombre: string }, correo: string | null): Promise<string> {
@@ -73,9 +73,14 @@ async function clienteDe(servicio: Servicio, empresa: { id: string; nombre: stri
   return nuevo.id;
 }
 
+/** Página de LaGafetería donde se paga un pedido sin salir del sitio. */
+export const rutaPagar = (pedidoId: string) => `/cuenta/pedidos/${pedidoId}/pagar`;
+
 /**
- * Deja listo el cobro del pedido en Stripe Checkout y devuelve la liga para
- * pagar. Si el pedido ya tenía una sesión de pago abierta, devuelve esa misma.
+ * Devuelve a dónde mandar a la empresa para pagar. Con la llave pública de
+ * Stripe configurada se paga dentro del sitio (`/cuenta/pedidos/<id>/pagar`,
+ * que abre el cobro con `prepararPagoIncrustado`). Sin ella, se abre el cobro
+ * en la página de Stripe y se devuelve esa liga.
  */
 export async function abrirCobro(
   servicio: Servicio,
@@ -84,14 +89,48 @@ export async function abrirCobro(
   correo: string | null,
 ): Promise<string> {
   if (pedido.estado !== "por_pagar") throw new ErrorStripe("Este pedido ya no está por pagar.", 0);
+  if (pagoIncrustado()) return rutaPagar(pedido.id);
 
   if (pedido.stripe_sesion) {
     const previa = await stripe<SesionStripe>("GET", `/v1/checkout/sessions/${pedido.stripe_sesion}`).catch(() => null);
     if (previa?.status === "open" && previa.url) return previa.url;
   }
+  const sesion = await crearSesionCobro(servicio, pedido, empresa, correo, "hosted_page");
+  if (!sesion.url) throw new ErrorStripe("Stripe no devolvió la liga de pago.", 0);
+  return sesion.url;
+}
 
+/**
+ * Abre (o reutiliza) el cobro para pagar dentro del sitio y devuelve el
+ * `client_secret` con el que la página monta el formulario de Stripe.
+ */
+export async function prepararPagoIncrustado(
+  servicio: Servicio,
+  pedido: Pedido,
+  empresa: { id: string; nombre: string },
+  correo: string | null,
+): Promise<string> {
+  if (pedido.estado !== "por_pagar") throw new ErrorStripe("Este pedido ya no está por pagar.", 0);
+  if (pedido.stripe_sesion) {
+    const previa = await stripe<SesionStripe>("GET", `/v1/checkout/sessions/${pedido.stripe_sesion}`).catch(() => null);
+    if (previa?.status === "open" && previa.client_secret) return previa.client_secret;
+    // Una sesión vieja de la página de Stripe se cierra, para que no queden dos formas de pagar.
+    if (previa?.status === "open") await cerrarCobro(pedido);
+  }
+  const sesion = await crearSesionCobro(servicio, pedido, empresa, correo, "embedded_page");
+  if (!sesion.client_secret) throw new ErrorStripe("Stripe no devolvió el formulario de pago.", 0);
+  return sesion.client_secret;
+}
+
+async function crearSesionCobro(
+  servicio: Servicio,
+  pedido: Pedido,
+  empresa: { id: string; nombre: string },
+  correo: string | null,
+  modo: "hosted_page" | "embedded_page",
+): Promise<SesionStripe> {
   try {
-    return await crearSesionCobro(servicio, pedido, empresa, correo);
+    return await crearSesion(servicio, pedido, empresa, correo, modo);
   } catch (e) {
     // Se guarda por qué falló, para verlo en el panel sin tener que buscar en Stripe.
     const error = e instanceof ErrorStripe ? e : new ErrorStripe(e instanceof Error ? e.message : String(e), 0);
@@ -101,12 +140,13 @@ export async function abrirCobro(
   }
 }
 
-async function crearSesionCobro(
+async function crearSesion(
   servicio: Servicio,
   pedido: Pedido,
   empresa: { id: string; nombre: string },
   correo: string | null,
-): Promise<string> {
+  modo: "hosted_page" | "embedded_page",
+): Promise<SesionStripe> {
   const cliente = await clienteDe(servicio, empresa, correo);
   const intento = pedido.intento + 1;
   await servicio.from("pedidos").update({ intento }).eq("id", pedido.id);
@@ -125,11 +165,13 @@ async function crearSesionCobro(
     "/v1/checkout/sessions",
     {
       mode: "payment",
+      ui_mode: modo,
+      ...(modo === "embedded_page"
+        ? { return_url: `${regreso}?pago=listo` }
+        : { success_url: `${regreso}?pago=listo`, cancel_url: `${regreso}?pago=pendiente` }),
       customer: cliente,
       locale: "es-419",
       client_reference_id: pedido.id,
-      success_url: `${regreso}?pago=listo`,
-      cancel_url: `${regreso}?pago=pendiente`,
       // Desde la API 2026-09-30.endive, Checkout ya no acepta `payment_method_types`.
       allowed_payment_method_types: metodos,
       payment_method_options: {
@@ -154,11 +196,28 @@ async function crearSesionCobro(
     },
     `pedido_${pedido.id}_${intento}`,
   );
-  if (!sesion.url) throw new ErrorStripe("Stripe no devolvió la liga de pago.", 0);
 
-  await servicio.from("pedidos").update({ stripe_sesion: sesion.id, stripe_url: sesion.url }).eq("id", pedido.id);
-  await anotar(servicio, pedido.id, "cobro_abierto", { sesion: sesion.id, metodos });
-  return sesion.url;
+  await servicio.from("pedidos").update({ stripe_sesion: sesion.id, stripe_url: sesion.url ?? null }).eq("id", pedido.id);
+  await anotar(servicio, pedido.id, "cobro_abierto", { sesion: sesion.id, metodos, modo });
+  return sesion;
+}
+
+/**
+ * Anula la ficha de OXXO o la transferencia pendiente de un pedido, para que
+ * ya no se pueda pagar con ella. Devuelve false si el dinero ya llegó o está
+ * por llegar (Stripe ya no deja anularla).
+ */
+export async function anularPagoPendiente(pedido: Pick<Pedido, "stripe_pago" | "stripe_sesion">): Promise<boolean> {
+  if (pedido.stripe_pago) {
+    try {
+      await stripe("POST", `/v1/payment_intents/${pedido.stripe_pago}/cancel`, { cancellation_reason: "requested_by_customer" });
+    } catch {
+      const intento = await stripe<{ status?: string }>("GET", `/v1/payment_intents/${pedido.stripe_pago}`).catch(() => null);
+      if (intento?.status !== "canceled") return false;
+    }
+  }
+  await cerrarCobro(pedido);
+  return true;
 }
 
 /** Cierra la sesión de pago del pedido en Stripe, para que ya no se pueda pagar. */

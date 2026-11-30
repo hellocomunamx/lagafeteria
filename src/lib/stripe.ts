@@ -19,6 +19,13 @@ const base = () => (process.env.STRIPE_API_URL ?? "https://api.stripe.com").repl
 /** ¿Está configurado el cobro en este ambiente? */
 export const stripeActivo = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
+/**
+ * Llave pública (`pk_...`) para pagar sin salir del sitio. Es pública: se manda
+ * al navegador. Sin ella, el pago se abre en la página de Stripe.
+ */
+export const llavePublicaStripe = () => process.env.STRIPE_PUBLISHABLE_KEY || null;
+export const pagoIncrustado = () => Boolean(llavePublicaStripe());
+
 export class ErrorStripe extends Error {
   constructor(
     mensaje: string,
