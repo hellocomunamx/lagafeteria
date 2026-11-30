@@ -79,9 +79,9 @@ export default async function Pedido({
   // Las compras del carrito no se producen: al pagarse, su contenido queda en el saldo.
   const textoEstado: Partial<Record<Estado, string>> = prepago
     ? {
-        por_pagar: "Tu compra está guardada. En cuanto se confirme el pago, tus gafetes quedan en tu saldo prepagado.",
-        pagado: "¡Listo! Tus gafetes ya están en tu saldo prepagado. Úsalos cuando quieras al hacer un pedido.",
-        autorizado: "Tu tarjeta ya autorizó el pago. Todavía puedes cancelar sin costo; después se hace el cargo y tus gafetes quedan en tu saldo.",
+        por_pagar: "Paso 1 de 2: paga tus gafetes. Después subes tu diseño y los datos de tu equipo, y los imprimimos.",
+        pagado: "Paso 1 listo: tus gafetes ya están pagados. Paso 2: sube tu diseño y a tu equipo, y haz tu pedido cuando quieras.",
+        autorizado: "Tu tarjeta ya autorizó el pago. Todavía puedes cancelar sin costo; después se hace el cargo y sigue el paso 2: tu diseño y tu equipo.",
       }
     : soloDigital
       ? {
@@ -112,7 +112,7 @@ export default async function Pedido({
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-extrabold">
-          {nombre} {pedido.folio}
+          {prepago ? "Gafetes por diseñar" : nombre} {pedido.folio}
         </h1>
         <EstadoPedido valor={estado} />
       </div>
@@ -234,7 +234,7 @@ export default async function Pedido({
               {[
                 { href: "/cuenta/equipo/importar", texto: "Sube a tu equipo", detalle: "Con Excel, una por una o con la liga para que cada quien llene sus datos." },
                 { href: "/cuenta/disenos/nuevo", texto: "Crea tu diseño", detalle: "O sube tus gafetes ya terminados." },
-                { href: "/cuenta/pedidos/nuevo", texto: "Haz tu pedido", detalle: "Elige a quiénes; los gafetes salen de tu saldo." },
+                { href: "/cuenta/pedidos/nuevo", texto: "Haz tu pedido", detalle: "Elige a quiénes; esos gafetes ya están pagados." },
               ].map((x, i) => (
                 <li key={x.href} className="rounded-tarjeta-chica border border-linea p-3">
                   <Link href={x.href} className="font-semibold text-rojo underline underline-offset-4">
