@@ -38,6 +38,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EVENTOS: Record<string, string> = {
   creado: "La empresa hizo el pedido",
   cobro_abierto: "Se abrió la página de pago",
+  pagina_pago_fallida: "Stripe no abrió la página de pago",
   pago_en_proceso: "Se generó la ficha o los datos de transferencia",
   autorizado: "La tarjeta autorizó el pago; empezaron los minutos de gracia",
   pagado: "Stripe confirmó el pago",
@@ -127,7 +128,7 @@ export default async function Pedido({
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-extrabold">
-          {prepago ? "Compra prepagada" : "Pedido"} {pedido.folio}
+          {prepago ? "Compra de saldo" : "Pedido"} {pedido.folio}
         </h1>
         <EstadoPedido valor={pedido.estado} />
       </div>
@@ -447,7 +448,12 @@ export default async function Pedido({
           <ol className="space-y-2 text-sm">
             {(eventos ?? []).map((e) => (
               <li key={e.id} className="flex flex-wrap justify-between gap-x-3">
-                <span>{EVENTOS[e.tipo] ?? eventosFactura[e.tipo] ?? e.tipo}</span>
+                <span>
+                  {EVENTOS[e.tipo] ?? eventosFactura[e.tipo] ?? e.tipo}
+                  {e.tipo === "pagina_pago_fallida" && e.detalle && typeof e.detalle === "object" && "mensaje" in e.detalle ? (
+                    <span className="block text-xs text-gris">Stripe dijo: {String(e.detalle.mensaje)}</span>
+                  ) : null}
+                </span>
                 <span className="text-gris">{fechaHora(e.creado_en)}</span>
               </li>
             ))}

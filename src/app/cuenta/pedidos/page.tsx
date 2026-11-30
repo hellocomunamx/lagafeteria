@@ -104,7 +104,7 @@ export default async function Pedidos() {
                     <Link href={`/cuenta/pedidos/${p.id}`} className="font-semibold text-rojo underline underline-offset-4">
                       {p.folio}
                     </Link>
-                    {p.tipo === "prepago" ? <span className="ml-2 text-xs text-gris">Compra prepagada</span> : null}
+                    {p.tipo === "prepago" ? <span className="ml-2 text-xs text-gris">Se suma a tu saldo</span> : null}
                   </th>
                   <td className="px-4 py-3 whitespace-nowrap text-gris">{fechaLarga(p.creado_en)}</td>
                   <td className="px-4 py-3 text-right">{p.piezas.toLocaleString("es-MX")}</td>

@@ -8,6 +8,12 @@
  * pruebas locales, que apuntan a un Stripe de mentiras.
  */
 
+/**
+ * Versión de la API fija, para que un cambio de versión en la cuenta de Stripe
+ * no rompa el cobro sin aviso. Es la misma que usa el webhook.
+ */
+export const VERSION_API = "2026-11-18.endive";
+
 const base = () => (process.env.STRIPE_API_URL ?? "https://api.stripe.com").replace(/\/$/, "");
 
 /** ¿Está configurado el cobro en este ambiente? */
@@ -54,6 +60,7 @@ export async function stripe<T = Record<string, unknown>>(
     method: metodo,
     headers: {
       Authorization: `Bearer ${llave}`,
+      "Stripe-Version": VERSION_API,
       ...(metodo === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
       ...(idempotencia ? { "Idempotency-Key": idempotencia } : {}),
     },
