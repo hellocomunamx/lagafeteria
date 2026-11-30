@@ -22,6 +22,7 @@ npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put SUPABASE_SECRET_KEY   # fotografía en la verificación del QR, panel de administración y pedidos
 npx wrangler secret put STRIPE_SECRET_KEY     # cobro de pedidos (llave restringida rk_...)
 npx wrangler secret put STRIPE_WEBHOOK_SECRET # firma de los avisos de Stripe (whsec_...)
+npx wrangler secret put STRIPE_PUBLISHABLE_KEY # llave publicable (pk_live_...): pagar sin salir del sitio
 ```
 
 Sin `RESEND_API_KEY`, el cotizador sigue funcionando y descargando el PDF; solo el envío por correo responde que todavía no está activo.
@@ -169,7 +170,7 @@ Configurar Stripe (una vez):
 1. Crear una llave restringida con escritura en Checkout Sessions, Customers y PaymentIntents, y cargarla como `STRIPE_SECRET_KEY`.
 2. Con el sitio ya publicado, crear el webhook hacia `https://lagafeteria.com/api/stripe/webhook` con estos eventos: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created` y `charge.dispute.closed`. Su secreto de firma va en `STRIPE_WEBHOOK_SECRET`.
 
-Sin esas dos llaves (o sin `SUPABASE_SECRET_KEY`), la plataforma dice que los pedidos todavía no están activos y todo lo demás funciona igual. `STRIPE_API_URL` solo sirve para apuntar a un Stripe simulado en pruebas locales.
+Sin esas dos llaves (o sin `SUPABASE_SECRET_KEY`), la plataforma dice que los pedidos todavía no están activos y todo lo demás funciona igual. Con `STRIPE_PUBLISHABLE_KEY` el pago se hace dentro del sitio (`/cuenta/pedidos/<id>/pagar`, Checkout en modo `embedded_page`); sin ella, se abre la página de Stripe. `STRIPE_API_URL` solo sirve para apuntar a un Stripe simulado en pruebas locales.
 
 ### Carrito y saldo prepagado
 
