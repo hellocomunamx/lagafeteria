@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { pedirFactura } from "@/app/cuenta/pedidos/factura-acciones";
+import { pedirCorreccion, pedirFactura } from "@/app/cuenta/pedidos/factura-acciones";
 import { Seleccion } from "@/components/cuenta/Entrada";
-import { Formulario } from "@/components/cuenta/Formulario";
+import { Formulario, claseEntrada } from "@/components/cuenta/Formulario";
 import { usosCfdi } from "@/lib/cuenta/catalogos";
 import { fechaLarga } from "@/lib/cuenta/constancia";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
-import { dentroDelPlazo, nombreUso, plazoFactura } from "@/lib/facturas";
-import type { FacturacionCopiada } from "@/lib/pedidos/reglas";
+import { EVENTOS_CORRECCION, correccionPendiente, dentroDelPlazo, nombreUso, plazoFactura } from "@/lib/facturas";
+import { type FacturacionCopiada, fechaHora } from "@/lib/pedidos/reglas";
+import { clienteServicio } from "@/lib/supabase/publico";
 
 type Props = {
   pedido: { id: string; estado: string; pagado_en: string | null; creado_en: string };
@@ -17,16 +18,81 @@ type Props = {
 /**
  * La factura de un pedido en la cuenta de la empresa: si está en proceso, sus
  * archivos cuando ya se emitió, o la forma para pedirla dentro del plazo.
+ * Los datos se pueden cambiar hasta que se emite o hasta que cierra el mes del
+ * pago, lo que pase primero; después solo se pide una corrección.
  */
 export async function FacturaDelPedido({ pedido, datos }: Props) {
   const { supabase, empresa, administra } = await requerirEmpresa();
-  const [{ data: factura }, { data: fiscales }] = await Promise.all([
+  const servicio = clienteServicio();
+  const [{ data: factura }, { data: fiscales }, { data: eventos }] = await Promise.all([
     supabase.from("facturas").select("estado, folio_fiscal, pdf_ruta, xml_ruta, emitida_en").eq("pedido_id", pedido.id).maybeSingle(),
     supabase.from("datos_fiscales").select("id, rfc, razon_social, uso_cfdi, predeterminado").eq("empresa_id", empresa.id).order("predeterminado", { ascending: false }).order("creado_en"),
+    servicio
+      ? servicio.from("pedido_eventos").select("tipo, detalle, creado_en").eq("pedido_id", pedido.id).in("tipo", EVENTOS_CORRECCION).order("creado_en")
+      : Promise.resolve({ data: [] }),
   ]);
   const cerrado = pedido.estado === "cancelado" || pedido.estado === "reembolsado";
   const enPlazo = dentroDelPlazo(pedido);
   const archivo = (tipo: "pdf" | "xml") => `/cuenta/pedidos/${pedido.id}/factura/${tipo}`;
+  const limite = fechaLarga(plazoFactura(pedido).toISOString());
+
+  // Corrección: solo cuando los datos ya están congelados.
+  const emitida = factura?.estado === "emitida";
+  const pendiente = correccionPendiente(eventos ?? []);
+  const congelada = emitida || !enPlazo;
+  const correccion = pendiente ? (
+    <p className="mt-2 rounded-tarjeta-chica bg-papel p-3">
+      Nos pediste una corrección el {fechaHora(pendiente.pedida_en)}, a nombre de <strong>{pendiente.datos.razon_social}</strong> ({pendiente.datos.rfc}).
+      La estamos revisando y te avisamos por correo.
+    </p>
+  ) : administra && !cerrado && congelada && factura?.estado !== "cancelada" ? (
+    <details className="mt-2">
+      <summary className="cursor-pointer font-semibold underline underline-offset-4">
+        {datos ? "¿Hay un error en la factura? Pedir corrección" : "¿Necesitas factura? Pídela fuera de plazo"}
+      </summary>
+      {fiscales?.length ? (
+        <Formulario accion={pedirCorreccion} boton="Mandar solicitud" className="mt-3 rounded-tarjeta-chica bg-papel p-4">
+          <input type="hidden" name="id" value={pedido.id} />
+          <p className="mb-3 text-gris">
+            {emitida
+              ? "La factura ya se emitió, así que sus datos ya no se cambian aquí. Mándanos los correctos y lo revisamos: si procede, cancelamos la anterior en el SAT y te mandamos una nueva."
+              : "Ese mes ya cerró y la venta quedó en nuestra factura global. Mándanos tu solicitud y revisamos si todavía se puede."}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Seleccion etiqueta="A nombre de" name="datos" required defaultValue={fiscales.find((f) => f.rfc === datos?.rfc)?.id ?? fiscales[0].id}>
+              {fiscales.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.razon_social} ({f.rfc})
+                </option>
+              ))}
+            </Seleccion>
+            <Seleccion etiqueta="Uso del CFDI" name="uso_cfdi" required defaultValue={datos?.uso_cfdi ?? fiscales[0].uso_cfdi}>
+              {usosCfdi.map((u) => (
+                <option key={u.clave} value={u.clave}>
+                  {u.clave} · {u.nombre}
+                </option>
+              ))}
+            </Seleccion>
+            <label className="block sm:col-span-2">
+              <span className="text-sm font-semibold">¿Qué hay que corregir?</span>
+              <textarea name="motivo" required minLength={5} maxLength={500} rows={3} className={claseEntrada} />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-gris">
+            Si el error está en tus datos (RFC, razón social, régimen o código postal), primero{" "}
+            <Link href="/cuenta/datos#facturacion" className="underline">corrígelos en Mis datos</Link> y luego elígelos aquí.
+          </p>
+        </Formulario>
+      ) : (
+        <p className="mt-2">
+          <Link href="/cuenta/datos#facturacion" className="font-semibold text-rojo underline underline-offset-4">
+            Agrega tus datos de facturación
+          </Link>{" "}
+          para pedir la corrección.
+        </p>
+      )}
+    </details>
+  ) : null;
 
   if (factura?.estado === "emitida") {
     return (
@@ -44,6 +110,7 @@ export async function FacturaDelPedido({ pedido, datos }: Props) {
         ) : (
           <p className="text-gris">Te la mandamos a {datos?.correo}.</p>
         )}
+        {correccion}
       </div>
     );
   }
@@ -99,9 +166,11 @@ export async function FacturaDelPedido({ pedido, datos }: Props) {
         {forma ? (
           <details className="mt-2">
             <summary className="cursor-pointer font-semibold underline underline-offset-4">Cambiar datos de la factura</summary>
+            <p className="mt-2 text-gris">Puedes cambiarlos hasta el {limite} o hasta que la emitamos, lo que pase primero.</p>
             {forma}
           </details>
         ) : null}
+        {correccion}
       </div>
     );
   }
@@ -111,10 +180,11 @@ export async function FacturaDelPedido({ pedido, datos }: Props) {
       <p>Sin factura.</p>
       {forma ? (
         <>
-          <p className="text-gris">¿La necesitas? Puedes pedirla hasta el {fechaLarga(plazoFactura(pedido).toISOString())}, último día del mes en que se pagó.</p>
+          <p className="text-gris">¿La necesitas? Puedes pedirla hasta el {limite}, último día del mes en que se pagó.</p>
           {forma}
         </>
       ) : null}
+      {correccion}
     </div>
   );
 }
