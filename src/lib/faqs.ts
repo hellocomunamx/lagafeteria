@@ -184,7 +184,7 @@ export const faqsGenerales: Faq[] = [
   },
   {
     pregunta: "¿Dan factura?",
-    respuesta: `Sí. Al hacer tu pedido capturas tus datos fiscales y recibes tu factura (CFDI) por correo. La factura va a nombre de la misma empresa que aparece en los gafetes; si la verificaste con tu ${constancia.nombre}, tus datos fiscales ya salen de ahí. Puedes pedirla al hacer tu pedido o después, ${site.plazoFactura}. Solo te pedimos darles una última revisada a tus datos fiscales antes de confirmar: una vez emitida, la factura ya no se puede cambiar, y queremos que te llegue bien a la primera.`,
+    respuesta: `Sí. Al hacer tu pedido capturas tus datos fiscales y recibes tu factura (CFDI) por correo. La factura va a nombre de la misma empresa que aparece en los gafetes; si la verificaste con tu ${constancia.nombre}, tus datos fiscales ya salen de ahí. Puedes pedirla al hacer tu pedido o después, ${site.plazoFactura}. Solo te pedimos darles una última revisada a tus datos fiscales antes de confirmar: puedes cambiarlos tú mismo hasta que emitamos la factura o hasta que termine el mes del pago, lo que pase primero. Después, si algo quedó mal, desde tu pedido nos pides una corrección y la revisamos.`,
   },
   {
     pregunta: "¿Cuál es su política de devoluciones?",

@@ -8,7 +8,10 @@ import { Formulario, claseEntrada } from "@/components/cuenta/Formulario";
 import { RUTA_ADMIN } from "@/lib/admin/ruta";
 import { requerirAdmin } from "@/lib/admin/sesion";
 import {
+  EVENTOS_CORRECCION,
   ESTADOS_FACTURABLES,
+  type SolicitudCorreccion,
+  correccionPendiente,
   cifra,
   conceptosSat,
   dentroDelPlazo,
@@ -19,7 +22,7 @@ import {
   nombreUso,
 } from "@/lib/facturas";
 import { type FacturacionCopiada, fechaHora } from "@/lib/pedidos/reglas";
-import { cancelarFactura, emitirFactura, reabrirFactura } from "./acciones";
+import { aprobarCorreccion, cancelarFactura, emitirFactura, reabrirFactura, rechazarCorreccion } from "./acciones";
 
 export const metadata: Metadata = { title: "Facturas" };
 
@@ -27,6 +30,7 @@ const SIN_PAGAR = ["por_pagar", "pago_en_proceso", "autorizado"];
 const DEVUELTOS = ["cancelado", "reembolsado"];
 const FILTROS = [
   { id: "emitir", nombre: "Por emitir" },
+  { id: "correcciones", nombre: "Correcciones" },
   { id: "espera", nombre: "Esperando pago" },
   { id: "cancelar", nombre: "Por cancelar en el SAT" },
   { id: "emitidas", nombre: "Emitidas" },
@@ -58,7 +62,7 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
   const pedida = (await searchParams).ver;
   const ver: Filtro = FILTROS.find((f) => f.id === pedida)?.id ?? "emitir";
 
-  const [{ data: facturas, error: sinTabla }, { data: pedidos }, { data: empresas }] = await Promise.all([
+  const [{ data: facturas, error: sinTabla }, { data: pedidos }, { data: empresas }, { data: eventos }] = await Promise.all([
     servicio.from("facturas").select("*").order("solicitada_en").limit(3000),
     servicio
       .from("pedidos")
@@ -67,6 +71,7 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
       .order("pagado_en", { ascending: false })
       .limit(5000),
     servicio.from("empresas").select("id, nombre").limit(5000),
+    servicio.from("pedido_eventos").select("pedido_id, tipo, detalle, creado_en").in("tipo", EVENTOS_CORRECCION).order("creado_en").limit(5000),
   ]);
   if (sinTabla) {
     return (
@@ -75,8 +80,18 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
       </p>
     );
   }
+  // Correcciones que esperan respuesta: la última anotación de su pedido es la solicitud.
+  const porPedido = new Map<string, NonNullable<typeof eventos>>();
+  for (const e of eventos ?? []) porPedido.set(e.pedido_id, [...(porPedido.get(e.pedido_id) ?? []), e]);
+  const solicitudes = [...porPedido].flatMap(([pedidoId, lista]) => {
+    const solicitud = correccionPendiente(lista);
+    return solicitud ? [{ pedidoId, solicitud }] : [];
+  });
+
   // Los pedidos sin pagar que piden factura también se necesitan, para la pestaña «Esperando pago».
-  const faltan = (facturas ?? []).map((f) => f.pedido_id).filter((id) => !(pedidos ?? []).some((p) => p.id === id));
+  const faltan = [...(facturas ?? []).map((f) => f.pedido_id), ...solicitudes.map((x) => x.pedidoId)].filter(
+    (id, i, todos) => todos.indexOf(id) === i && !(pedidos ?? []).some((p) => p.id === id),
+  );
   const { data: otros } = faltan.length
     ? await servicio
         .from("pedidos")
@@ -97,6 +112,11 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
     cancelar: con((f, p) => f.estado === "emitida" && DEVUELTOS.includes(p.estado)),
     emitidas: con((f) => f.estado !== "por_emitir").reverse(),
   };
+  const facturaDe = new Map((facturas ?? []).map((f) => [f.pedido_id, f]));
+  const correcciones = solicitudes.flatMap(({ pedidoId, solicitud }) => {
+    const pedido = pedidoDe.get(pedidoId);
+    return pedido ? [{ pedido, solicitud, factura: facturaDe.get(pedidoId) ?? null }] : [];
+  });
 
   // Factura global: lo cobrado que no pidió factura, por mes de pago.
   const conFactura = new Set((facturas ?? []).map((f) => f.pedido_id));
@@ -113,7 +133,7 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
       abiertos: lista.filter((p) => dentroDelPlazo(p)).length,
     };
   });
-  const cuenta = (id: Filtro) => (id === "global" ? sinFactura.length : grupos[id].length);
+  const cuenta = (id: Filtro) => (id === "global" ? sinFactura.length : id === "correcciones" ? correcciones.length : grupos[id].length);
 
   return (
     <div className="space-y-5">
@@ -130,7 +150,27 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
-      {ver === "global" ? (
+      {ver === "correcciones" ? (
+        correcciones.length ? (
+          <div className="space-y-5">
+            <p className="max-w-2xl text-sm text-gris">
+              Los datos de una factura se congelan cuando la emites o cuando termina el mes del pago, lo que pase primero. Después, la empresa
+              solo puede pedir una corrección. Si la apruebas, la factura regresa a «Por emitir» con los datos nuevos.
+            </p>
+            {correcciones.map(({ pedido, solicitud, factura }) => (
+              <TarjetaCorreccion
+                key={pedido.id}
+                pedido={pedido}
+                solicitud={solicitud}
+                emitida={factura?.estado === "emitida"}
+                empresa={nombreDe.get(pedido.empresa_id) ?? "Empresa"}
+              />
+            ))}
+          </div>
+        ) : (
+          <Vacio texto="No hay correcciones por revisar." />
+        )
+      ) : ver === "global" ? (
         meses.length ? (
           <div className="space-y-5">
             <p className="max-w-2xl text-sm text-gris">
@@ -178,6 +218,7 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
           texto={
             {
               emitir: "No hay facturas por emitir.",
+              correcciones: "",
               espera: "Ningún pedido sin pagar pidió factura.",
               cancelar: "No hay facturas por cancelar.",
               emitidas: "Todavía no hay facturas emitidas.",
@@ -186,6 +227,93 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
         />
       )}
     </div>
+  );
+}
+
+function Datos({ titulo, datos }: { titulo: string; datos: FacturacionCopiada | null }) {
+  return (
+    <div className="rounded-tarjeta-chica bg-papel p-4 text-sm">
+      <h3 className="font-titulos font-bold">{titulo}</h3>
+      {datos ? (
+        <p className="mt-1">
+          {datos.razon_social} · {datos.rfc}
+          <span className="block text-gris">
+            Régimen {datos.regimen_fiscal} · C.P. {datos.cp_fiscal} · Uso {datos.uso_cfdi} · {datos.correo}
+          </span>
+        </p>
+      ) : (
+        <p className="mt-1 text-gris">No había pedido factura.</p>
+      )}
+    </div>
+  );
+}
+
+function TarjetaCorreccion({
+  pedido,
+  solicitud,
+  emitida,
+  empresa,
+}: {
+  pedido: { id: string; folio: string; estado: string; pagado_en: string | null };
+  solicitud: SolicitudCorreccion;
+  emitida: boolean;
+  empresa: string;
+}) {
+  return (
+    <section className="rounded-tarjeta border border-linea bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-extrabold">
+          <Link href={`${RUTA_ADMIN}/pedidos/${pedido.id}`} className="text-rojo underline underline-offset-4">
+            {pedido.folio}
+          </Link>{" "}
+          · {empresa}
+        </h2>
+        <EstadoPedido valor={pedido.estado} />
+      </div>
+      <p className="mt-1 text-sm text-gris">
+        Pedida el {fechaHora(solicitud.pedida_en)}
+        {pedido.pagado_en ? ` · pagado el ${fechaHora(pedido.pagado_en)}` : ""}
+        {emitida ? ` · factura emitida${solicitud.folio_fiscal ? ` (folio ${solicitud.folio_fiscal})` : ""}` : " · factura sin emitir"}
+      </p>
+      <p className="mt-3 text-sm">
+        <strong>Motivo:</strong> {solicitud.motivo}
+      </p>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <Datos titulo="Antes" datos={solicitud.anteriores} />
+        <Datos titulo="Ahora quiere" datos={solicitud.datos} />
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Formulario accion={aprobarCorreccion} boton="Aprobar" className="rounded-tarjeta-chica border border-linea p-4 text-sm">
+          <input type="hidden" name="id" value={pedido.id} />
+          <p className="font-titulos font-bold">Aprobar</p>
+          {emitida ? (
+            <>
+              <p className="mt-1 text-gris">
+                Cancela la anterior en el portal del SAT (motivo 02, comprobante emitido con errores sin relación). Al aprobar se borran su PDF y su
+                XML, y la factura regresa a «Por emitir» con los datos nuevos.
+              </p>
+              <label className="mt-2 flex items-center gap-2">
+                <input type="checkbox" name="cancelada_sat" value="si" required />
+                Ya cancelé la anterior en el SAT
+              </label>
+            </>
+          ) : (
+            <p className="mt-1 text-gris">
+              La factura queda en «Por emitir» con los datos nuevos. Si la venta ya iba en una factura global emitida, revisa antes si hay que
+              ajustarla.
+            </p>
+          )}
+        </Formulario>
+        <Formulario accion={rechazarCorreccion} boton="Rechazar" className="rounded-tarjeta-chica border border-linea p-4 text-sm">
+          <input type="hidden" name="id" value={pedido.id} />
+          <label className="block">
+            <span className="font-titulos font-bold">Rechazar</span>
+            <span className="mt-1 block text-gris">Le mandamos tu explicación a la empresa por correo.</span>
+            <textarea name="motivo" required minLength={5} maxLength={500} rows={3} className={claseEntrada} />
+          </label>
+        </Formulario>
+      </div>
+    </section>
   );
 }
 

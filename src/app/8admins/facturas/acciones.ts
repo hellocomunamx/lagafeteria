@@ -5,10 +5,11 @@ import { RUTA_ADMIN } from "@/lib/admin/ruta";
 import { requerirAdmin } from "@/lib/admin/sesion";
 import type { Resultado } from "@/lib/cuenta/tipos";
 import { correoActivo, enviarCorreo } from "@/lib/correo";
-import { diferenciasXml, facturaArchivoMaximo, leerXmlCfdi } from "@/lib/facturas";
+import { EVENTOS_CORRECCION, correccionPendiente, diferenciasXml, facturaArchivoMaximo, leerXmlCfdi } from "@/lib/facturas";
 import type { FacturacionCopiada } from "@/lib/pedidos/reglas";
 import { anotar } from "@/lib/pedidos/servidor";
 import { site, urlAbsoluta } from "@/lib/site";
+import type { Json } from "@/lib/supabase/tipos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -168,4 +169,95 @@ export async function cancelarFactura(d: FormData) {
     .select("pedido_id");
   if (movida?.length) await anotar(servicio, id, "factura_cancelada", {}, usuario.id);
   refrescar(id);
+}
+
+type Servicio = NonNullable<Awaited<ReturnType<typeof requerirAdmin>>["servicio"]>;
+
+async function solicitudDe(servicio: Servicio, id: string) {
+  const [{ data: eventos }, { data: pedido }, { data: factura }] = await Promise.all([
+    servicio.from("pedido_eventos").select("tipo, detalle, creado_en").eq("pedido_id", id).in("tipo", EVENTOS_CORRECCION).order("creado_en"),
+    servicio.from("pedidos").select("id, folio, estado").eq("id", id).maybeSingle(),
+    servicio.from("facturas").select("estado, folio_fiscal, pdf_ruta, xml_ruta").eq("pedido_id", id).maybeSingle(),
+  ]);
+  return { solicitud: correccionPendiente(eventos ?? []), pedido, factura };
+}
+
+async function avisarEmpresa(para: string, asunto: string, lineas: string[]) {
+  if (!correoActivo()) return;
+  const texto = ["¡Hola!", "", ...lineas, "", `El equipo de ${site.nombre}`].join("\n");
+  await enviarCorreo({
+    para,
+    asunto,
+    texto,
+    html: texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>"),
+  }).catch(() => null);
+}
+
+/**
+ * Aprueba la corrección que pidió la empresa: la factura regresa a «por emitir»
+ * con los datos nuevos. Si ya estaba emitida, se pide confirmar que la anterior
+ * se canceló en el SAT y se borran su PDF y su XML.
+ */
+export async function aprobarCorreccion(_previo: Resultado, d: FormData): Promise<Resultado> {
+  const { servicio, usuario } = await requerirAdmin();
+  if (!servicio) return { error: "Falta configurar SUPABASE_SECRET_KEY en el servidor." };
+  const id = String(d.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "No encontré ese pedido." };
+  const { solicitud, pedido, factura } = await solicitudDe(servicio, id);
+  if (!pedido || !solicitud) return { error: "Esa solicitud ya se atendió. Recarga la página." };
+  if (pedido.estado === "cancelado" || pedido.estado === "reembolsado") return { error: "El pedido se canceló; rechaza la solicitud." };
+
+  if (factura?.estado === "emitida") {
+    if (d.get("cancelada_sat") !== "si") return { error: "Primero cancela la factura anterior en el SAT y marca la casilla." };
+    const { data: movida } = await servicio
+      .from("facturas")
+      .update({ estado: "por_emitir", folio_fiscal: null, pdf_ruta: null, xml_ruta: null, emitida_en: null, emitida_por: null, enviada_en: null })
+      .eq("pedido_id", id)
+      .eq("estado", "emitida")
+      .select("pedido_id");
+    if (!movida?.length) return { error: "La factura cambió mientras tanto. Recarga la página." };
+    const rutas = [factura.pdf_ruta, factura.xml_ruta].filter((r): r is string => Boolean(r));
+    if (rutas.length) await servicio.storage.from("facturas").remove(rutas);
+  } else if (factura && factura.estado !== "por_emitir") {
+    return { error: "Esta factura está cancelada; no se puede corregir." };
+  }
+
+  // El disparador de la base de datos crea o pone al día la factura «por emitir».
+  const { error } = await servicio.from("pedidos").update({ facturacion: solicitud.datos as unknown as Json }).eq("id", id);
+  if (error) return { error: "No se pudo guardar. Intenta de nuevo." };
+  await servicio
+    .from("facturas")
+    .update({ datos: solicitud.datos as unknown as NonNullable<Json>, solicitada_en: new Date().toISOString() })
+    .eq("pedido_id", id)
+    .eq("estado", "por_emitir");
+  await anotar(servicio, id, "correccion_aprobada", { folio_fiscal_anterior: factura?.folio_fiscal ?? null }, usuario.id);
+
+  await avisarEmpresa(solicitud.datos.correo, `Corregimos la factura del pedido ${pedido.folio}`, [
+    `Aprobamos la corrección que pediste para la factura del pedido ${pedido.folio}.`,
+    `La nueva sale a nombre de ${solicitud.datos.razon_social} (${solicitud.datos.rfc}) y te la mandamos en cuanto la emitamos.`,
+    `También la podrás descargar desde tu pedido: ${urlAbsoluta(`/cuenta/pedidos/${id}`)}`,
+  ]);
+  refrescar(id);
+  return { ok: `Corrección aprobada. La factura de ${pedido.folio} quedó en «Por emitir».` };
+}
+
+/** Rechaza la corrección y le dice a la empresa por qué. */
+export async function rechazarCorreccion(_previo: Resultado, d: FormData): Promise<Resultado> {
+  const { servicio, usuario } = await requerirAdmin();
+  if (!servicio) return { error: "Falta configurar SUPABASE_SECRET_KEY en el servidor." };
+  const id = String(d.get("id") ?? "");
+  const motivo = String(d.get("motivo") ?? "").trim().slice(0, 500);
+  if (!UUID.test(id)) return { error: "No encontré ese pedido." };
+  if (motivo.length < 5) return { error: "Escribe por qué, para decírselo a la empresa." };
+  const { solicitud, pedido } = await solicitudDe(servicio, id);
+  if (!pedido || !solicitud) return { error: "Esa solicitud ya se atendió. Recarga la página." };
+
+  await anotar(servicio, id, "correccion_rechazada", { motivo }, usuario.id);
+  await avisarEmpresa(solicitud.datos.correo, `Sobre la factura del pedido ${pedido.folio}`, [
+    `Revisamos la corrección que pediste para la factura del pedido ${pedido.folio} y no la pudimos hacer.`,
+    motivo,
+    `Si tienes dudas, responde a este correo o escríbenos a ${site.correo}.`,
+  ]);
+  refrescar(id);
+  return { ok: "Solicitud rechazada. Le avisamos a la empresa." };
 }

@@ -29,7 +29,37 @@ export const eventosFactura: Record<string, string> = {
   factura_enviada: "Se le mandó la factura a la empresa por correo",
   factura_reabierta: "Regresaste la factura a «por emitir»",
   factura_cancelada: "Marcaste la factura como cancelada en el SAT",
+  correccion_pedida: "La empresa pidió corregir los datos de su factura",
+  correccion_aprobada: "Aprobaste la corrección de la factura",
+  correccion_rechazada: "Rechazaste la corrección de la factura",
 };
+
+/**
+ * Correcciones de factura. Los datos se congelan cuando la factura se emite o
+ * cuando termina el mes del pago, lo que ocurra primero. Después, la empresa
+ * solo puede pedir una corrección, y LaGafetería la aprueba o la rechaza.
+ * Las solicitudes viven en la bitácora del pedido (pedido_eventos).
+ */
+export const EVENTOS_CORRECCION = ["correccion_pedida", "correccion_aprobada", "correccion_rechazada"];
+
+export type SolicitudCorreccion = {
+  /** Los datos con que la empresa quiere su factura. */
+  datos: FacturacionCopiada;
+  motivo: string;
+  /** Los datos que tenía el pedido al pedir la corrección (null si no había pedido factura). */
+  anteriores: FacturacionCopiada | null;
+  /** Si ya estaba emitida: hay que cancelar la anterior en el SAT. */
+  emitida: boolean;
+  folio_fiscal: string | null;
+  pedida_en: string;
+};
+
+/** La solicitud que sigue esperando respuesta, de la bitácora de un pedido en orden de fecha. */
+export function correccionPendiente(eventos: { tipo: string; detalle: unknown; creado_en: string }[]): SolicitudCorreccion | null {
+  const ultima = eventos.filter((e) => EVENTOS_CORRECCION.includes(e.tipo)).at(-1);
+  if (ultima?.tipo !== "correccion_pedida") return null;
+  return { ...(ultima.detalle as Omit<SolicitudCorreccion, "pedida_en">), pedida_en: ultima.creado_en };
+}
 
 /** Sonora no cambia de horario: siempre UTC-7. */
 const SONORA_MS = 7 * 60 * 60 * 1000;
