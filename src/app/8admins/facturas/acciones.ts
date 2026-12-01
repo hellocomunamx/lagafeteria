@@ -195,8 +195,9 @@ async function avisarEmpresa(para: string, asunto: string, lineas: string[]) {
 
 /**
  * Aprueba la corrección que pidió la empresa: la factura regresa a «por emitir»
- * con los datos nuevos. Si ya estaba emitida, se pide confirmar que la anterior
- * se canceló en el SAT y se borran su PDF y su XML.
+ * con los datos nuevos. Si ya estaba emitida, se borran su PDF y su XML y su
+ * folio queda en la bitácora: la nueva se emite relacionada con él (tipo 04) y
+ * después la anterior se cancela en el SAT con el motivo 01.
  */
 export async function aprobarCorreccion(_previo: Resultado, d: FormData): Promise<Resultado> {
   const { servicio, usuario } = await requerirAdmin();
@@ -208,7 +209,7 @@ export async function aprobarCorreccion(_previo: Resultado, d: FormData): Promis
   if (pedido.estado === "cancelado" || pedido.estado === "reembolsado") return { error: "El pedido se canceló; rechaza la solicitud." };
 
   if (factura?.estado === "emitida") {
-    if (d.get("cancelada_sat") !== "si") return { error: "Primero cancela la factura anterior en el SAT y marca la casilla." };
+    if (d.get("entendido") !== "si") return { error: "Marca la casilla para confirmar que sustituirás la anterior en el SAT." };
     const { data: movida } = await servicio
       .from("facturas")
       .update({ estado: "por_emitir", folio_fiscal: null, pdf_ruta: null, xml_ruta: null, emitida_en: null, emitida_por: null, enviada_en: null })
