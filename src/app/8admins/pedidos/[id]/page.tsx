@@ -40,6 +40,8 @@ const EVENTOS: Record<string, string> = {
   cobro_abierto: "Se abrió la página de pago",
   pagina_pago_fallida: "Stripe no abrió la página de pago",
   ficha_anulada: "El cliente anuló su ficha o transferencia para pagar de otra forma",
+  ficha_dejada: "El cliente dejó su ficha de OXXO para pagar de otra forma (sigue activa hasta que venza)",
+  pago_repetido: "Llegó un segundo pago de un pedido ya pagado: hay que devolverlo",
   pago_en_proceso: "Se generó la ficha o los datos de transferencia",
   autorizado: "La tarjeta autorizó el pago; empezaron los minutos de gracia",
   pagado: "Stripe confirmó el pago",

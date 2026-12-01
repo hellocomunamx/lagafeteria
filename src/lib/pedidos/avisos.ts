@@ -1,6 +1,7 @@
 import { centavos, stripe } from "@/lib/stripe";
 import type { MetodoPago } from "./reglas";
-import { anotar, anularSaldos, avisarDisputa, marcarAutorizado, marcarPagado, type Pedido, type Servicio, soltarAutorizacion } from "./servidor";
+import { anotar, anularSaldos, avisarDisputa, avisarInterno, marcarAutorizado, marcarPagado, type Pedido, type Servicio, soltarAutorizacion } from "./servidor";
+import { pesos } from "@/lib/precios";
 
 /**
  * Qué hace cada aviso (webhook) de Stripe con su pedido. El aviso ya llegó con
@@ -86,7 +87,22 @@ export async function procesarAviso(servicio: Servicio, aviso: AvisoStripe): Pro
         return (await marcarAutorizado(servicio, pedido, pagoId)) ? "autorizado" : "ya_autorizado";
       }
       if (o.payment_status === "paid" || estado === "succeeded") {
-        return (await marcarPagado(servicio, pedido, { metodo, pago: pagoId })) ? "pagado" : "ya_pagado";
+        if (await marcarPagado(servicio, pedido, { metodo, pago: pagoId })) return "pagado";
+        // Ya estaba pagado con otro cobro: por ejemplo, pagó con tarjeta y luego
+        // también la ficha de OXXO que había dejado (Stripe no deja anularla).
+        if (pagoId && pedido.stripe_pago && pagoId !== pedido.stripe_pago) {
+          await anotar(servicio, pedido.id, "pago_repetido", { pago: pagoId, metodo, importe: Number(pedido.total) });
+          await avisarInterno(
+            `Pago repetido en ${pedido.folio}: hay que devolverlo`,
+            [
+              `Llegó un segundo pago de ${pesos(Number(pedido.total))} (${metodo ?? "otro método"}) para ${pedido.folio}, que ya estaba pagado.`,
+              `Devuélvelo desde Stripe: pago ${pagoId}.`,
+            ],
+            pedido.id,
+          );
+          return "pago_repetido";
+        }
+        return "ya_pagado";
       }
       // OXXO o transferencia: ya hay ficha o instrucciones, pero el dinero no ha llegado.
       const { data: movido, error } = await servicio

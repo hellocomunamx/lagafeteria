@@ -131,6 +131,11 @@ export default async function Pedido({
           <strong>Tu {nombre.toLowerCase()} quedó guardad{prepago ? "a" : "o"}, pero no pudimos abrir la página de pago.</strong> Intenta de nuevo con el botón de pagar. Si sigue
           fallando, escríbenos desde <Link href="/contacto" className="font-semibold underline underline-offset-4">contacto</Link>.
         </p>
+      ) : regreso === "ficha_vigente" ? (
+        <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Listo. Ya no pagues tu ficha de OXXO anterior.</strong> OXXO no deja anularla, así que sigue activa hasta que venza. Si
+          alguien la paga por error, te devolvemos ese dinero completo.
+        </p>
       ) : regreso === "ya_llego" ? (
         <p role="alert" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
           <strong>Ya no se puede cambiar: tu pago ya va en camino.</strong> En cuanto se confirme, lo verás aquí. Si necesitas ayuda, escríbenos desde{" "}
@@ -202,16 +207,19 @@ export default async function Pedido({
                     texto={prepago ? "Cancelar compra" : "Cancelar pedido"}
                     confirmar={prepago ? "Sí, cancelar esta compra" : "Sí, cancelar este pedido"}
                   >
-                    {pedido.metodo === "oxxo" ? "Tu ficha de OXXO deja de servir" : "Los datos de la transferencia dejan de servir"} y no se cobra
-                    nada.{prepago ? "" : " Si usaba tu saldo, regresa a tu saldo."}
+                    {pedido.metodo === "oxxo"
+                      ? "No se cobra nada. Ya no pagues tu ficha: si alguien la paga por error, te devolvemos ese dinero."
+                      : "Los datos de la transferencia dejan de servir y no se cobra nada."}
+                    {prepago ? "" : " Si usaba tu saldo, regresa a tu saldo."}
                   </Confirmar>
                 </>
               ) : null}
             </div>
             {administra ? (
               <p className="text-xs text-gris">
-                Si cambias de forma de pago, {pedido.metodo === "oxxo" ? "tu ficha deja de servir" : "esos datos dejan de servir"} y eliges otra: tarjeta,
-                OXXO o transferencia.
+                {pedido.metodo === "oxxo"
+                  ? "¿Elegiste OXXO por error? Cambia a tarjeta, otra ficha o transferencia. Ya no pagues esta ficha: si alguien la paga por error, te devolvemos ese dinero."
+                  : "Si cambias de forma de pago, esos datos dejan de servir y eliges otra: tarjeta, OXXO o transferencia."}
               </p>
             ) : null}
           </div>
