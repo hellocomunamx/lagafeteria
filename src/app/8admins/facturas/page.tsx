@@ -88,6 +88,14 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
     return solicitud ? [{ pedidoId, solicitud }] : [];
   });
 
+  // Facturas corregidas que sustituyen a una ya timbrada: el folio anterior va relacionado (tipo 04).
+  const sustituye = new Map<string, string>();
+  for (const [pedidoId, lista] of porPedido) {
+    const ultima = lista.at(-1);
+    const folio = ultima?.tipo === "correccion_aprobada" ? (ultima.detalle as { folio_fiscal_anterior?: string | null }).folio_fiscal_anterior : null;
+    if (folio) sustituye.set(pedidoId, folio);
+  }
+
   // Los pedidos sin pagar que piden factura también se necesitan, para la pestaña «Esperando pago».
   const faltan = [...(facturas ?? []).map((f) => f.pedido_id), ...solicitudes.map((x) => x.pedidoId)].filter(
     (id, i, todos) => todos.indexOf(id) === i && !(pedidos ?? []).some((p) => p.id === id),
@@ -210,7 +218,13 @@ export default async function Facturas({ searchParams }: { searchParams: Promise
       ) : grupos[ver].length ? (
         <div className="space-y-5">
           {grupos[ver].map(({ factura, pedido }) => (
-            <TarjetaFactura key={factura.pedido_id} factura={factura} pedido={pedido} empresa={nombreDe.get(pedido.empresa_id) ?? "Empresa"} />
+            <TarjetaFactura
+              key={factura.pedido_id}
+              factura={factura}
+              pedido={pedido}
+              empresa={nombreDe.get(pedido.empresa_id) ?? "Empresa"}
+              sustituye={sustituye.get(factura.pedido_id) ?? null}
+            />
           ))}
         </div>
       ) : (
@@ -289,12 +303,12 @@ function TarjetaCorreccion({
           {emitida ? (
             <>
               <p className="mt-1 text-gris">
-                Cancela la anterior en el portal del SAT (motivo 02, comprobante emitido con errores sin relación). Al aprobar se borran su PDF y su
-                XML, y la factura regresa a «Por emitir» con los datos nuevos.
+                Al aprobar, la factura regresa a «Por emitir» con los datos nuevos y se borran el PDF y el XML anteriores. Ahí verás el folio
+                anterior: emite la nueva relacionándolo con el tipo 04 (sustitución) y, ya timbrada, cancela la anterior en el SAT con el motivo 01.
               </p>
               <label className="mt-2 flex items-center gap-2">
-                <input type="checkbox" name="cancelada_sat" value="si" required />
-                Ya cancelé la anterior en el SAT
+                <input type="checkbox" name="entendido" value="si" required />
+                Entendido: sustituyo la anterior en el SAT
               </label>
             </>
           ) : (
@@ -335,7 +349,18 @@ type FilaFactura = {
 };
 type FilaPedido = Parameters<typeof conceptosSat>[0] & { id: string; estado: string; pagado_en: string | null; creado_en: string };
 
-function TarjetaFactura({ factura, pedido, empresa }: { factura: FilaFactura; pedido: FilaPedido; empresa: string }) {
+function TarjetaFactura({
+  factura,
+  pedido,
+  empresa,
+  sustituye,
+}: {
+  factura: FilaFactura;
+  pedido: FilaPedido;
+  empresa: string;
+  /** Folio fiscal de la factura anterior, si esta la sustituye tras una corrección. */
+  sustituye: string | null;
+}) {
   const datos = factura.datos as FacturacionCopiada;
   const forma = formaPagoSat(pedido.metodo);
   const conceptos = conceptosSat(pedido);
@@ -387,6 +412,13 @@ function TarjetaFactura({ factura, pedido, empresa }: { factura: FilaFactura; pe
                 <Copiar etiqueta="Método de pago" valor="PUE" ayuda="Pago en una sola exhibición" />
                 <Copiar etiqueta="Moneda" valor="MXN" />
                 <Copiar etiqueta="Exportación" valor="01" ayuda="No aplica" />
+                {sustituye ? (
+                  <Copiar
+                    etiqueta="CFDI relacionado (tipo 04, sustitución)"
+                    valor={sustituye}
+                    ayuda="Es una corrección: relaciona este folio al emitir y, ya timbrada la nueva, cancela la anterior en el SAT con el motivo 01."
+                  />
+                ) : null}
               </dl>
             </div>
           </div>
