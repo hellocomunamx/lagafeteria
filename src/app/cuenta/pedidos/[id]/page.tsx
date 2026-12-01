@@ -37,7 +37,7 @@ export const metadata: Metadata = { title: "Pedido" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNAS =
-  "id, folio, tipo, modalidad, conceptos, articulos, gafetes_de_saldo, envio_de_saldo, estado, material, dos_caras, piezas, fuente, por_pieza, subtotal, envio, iva, total, direccion, facturacion, solo_transferencia, metodo, stripe_pago, ficha_url, gracia_hasta, paqueteria, guia, pagado_en, produccion_en, enviado_en, entregado_en, cancelado_en, creado_en";
+  "id, folio, tipo, modalidad, conceptos, articulos, gafetes_de_saldo, envio_de_saldo, estado, material, dos_caras, piezas, fuente, por_pieza, subtotal, envio, iva, total, direccion, facturacion, solo_transferencia, metodo, ficha_url, gracia_hasta, paqueteria, guia, pagado_en, produccion_en, enviado_en, entregado_en, cancelado_en, creado_en";
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Hermosillo" });
 
@@ -97,7 +97,13 @@ export default async function Pedido({
   const pasos: readonly Estado[] = soloDigital ? ["por_pagar", "pagado", "entregado"] : pasosPedido;
   const enGracia = estado === "autorizado" && sigueEnGracia(pedido.gracia_hasta);
   // Ficha de OXXO o datos de transferencia, para mostrarlos aquí sin mandar a Stripe.
-  const instrucciones = estado === "pago_en_proceso" ? await instruccionesDePago(pedido.stripe_pago) : null;
+  // El id del pago en Stripe no lo puede leer la empresa: lo lee el servidor,
+  // ya comprobado arriba que el pedido es de esta empresa.
+  const { data: cobro } =
+    estado === "pago_en_proceso" && servicio
+      ? await servicio.from("pedidos").select("stripe_pago").eq("id", pedido.id).eq("empresa_id", empresa.id).maybeSingle()
+      : { data: null };
+  const instrucciones = cobro?.stripe_pago ? await instruccionesDePago(cobro.stripe_pago) : null;
   const cerrado = estado === "cancelado" || estado === "reembolsado";
   // Pasos ya cumplidos: hacer el pedido cuenta como el primero.
   const cumplidos = pasos.indexOf(estado === "pago_en_proceso" || estado === "autorizado" ? "por_pagar" : estado) + 1;
