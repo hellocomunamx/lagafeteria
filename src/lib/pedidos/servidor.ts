@@ -270,10 +270,12 @@ export async function marcarPagado(
     await crearSaldos(servicio, pedido);
     await avisarCliente(pedido, "recibido");
     await avisarInterno(
-      `Compra ${pedido.folio} pagada`,
+      `Compra ${pedido.folio} pagada${estabaCancelado ? " (estaba cancelada)" : ""}`,
       [
         `Se confirmó el pago de la compra ${pedido.folio}: ${pedido.piezas} gafetes y credenciales prepagados, ${pesos(Number(pedido.total))} con IVA.`,
-        "Ya quedaron en el saldo de la empresa. Se imprimen cuando haga un pedido con su equipo y su diseño.",
+        estabaCancelado
+          ? "Ojo: la compra estaba cancelada cuando llegó el pago (por ejemplo, una ficha de OXXO que no se pudo anular). Ya quedó en el saldo de la empresa; si fue un pago por error, devuelve el dinero desde Stripe y el saldo se anula solo."
+          : "Ya quedaron en el saldo de la empresa. Se imprimen cuando haga un pedido con su equipo y su diseño.",
       ],
       pedido.id,
     );
