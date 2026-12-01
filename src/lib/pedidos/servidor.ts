@@ -30,7 +30,7 @@ export async function anotar(servicio: Servicio, pedidoId: string, tipo: string,
 }
 
 /** Correo interno a LaGafetería sobre un pedido. Si falla o no hay correo configurado, no pasa nada. */
-async function avisarInterno(asunto: string, lineas: string[], pedidoId: string) {
+export async function avisarInterno(asunto: string, lineas: string[], pedidoId: string) {
   if (!correoActivo()) return;
   const liga = urlAbsoluta(`${RUTA_ADMIN}/pedidos/${pedidoId}`);
   try {
@@ -203,21 +203,28 @@ async function crearSesion(
 }
 
 /**
- * Anula la ficha de OXXO o la transferencia pendiente de un pedido, para que
- * ya no se pueda pagar con ella. Devuelve false si el dinero ya llegó o está
- * por llegar (Stripe ya no deja anularla).
+ * Deja atrás la ficha de OXXO o la transferencia pendiente de un pedido.
+ * - "anulada": Stripe la anuló y ya no se puede pagar (transferencias).
+ * - "sigue_vigente": Stripe no deja anular una ficha de OXXO ya generada; sigue
+ *   sirviendo hasta que vence. Si alguien la paga, el aviso de Stripe lo marca
+ *   como pago (o como pago repetido, para devolverlo).
+ * - "ya_pagada": el dinero ya llegó o va en camino: no se toca nada.
  */
-export async function anularPagoPendiente(pedido: Pick<Pedido, "stripe_pago" | "stripe_sesion">): Promise<boolean> {
+export async function anularPagoPendiente(
+  pedido: Pick<Pedido, "stripe_pago" | "stripe_sesion">,
+): Promise<"anulada" | "sigue_vigente" | "ya_pagada"> {
+  let resultado: "anulada" | "sigue_vigente" = "anulada";
   if (pedido.stripe_pago) {
     try {
       await stripe("POST", `/v1/payment_intents/${pedido.stripe_pago}/cancel`, { cancellation_reason: "requested_by_customer" });
     } catch {
       const intento = await stripe<{ status?: string }>("GET", `/v1/payment_intents/${pedido.stripe_pago}`).catch(() => null);
-      if (intento?.status !== "canceled") return false;
+      if (intento?.status === "requires_action") resultado = "sigue_vigente";
+      else if (intento?.status !== "canceled") return "ya_pagada";
     }
   }
   await cerrarCobro(pedido);
-  return true;
+  return resultado;
 }
 
 /** Cierra la sesión de pago del pedido en Stripe, para que ya no se pueda pagar. */

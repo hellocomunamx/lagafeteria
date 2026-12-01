@@ -293,16 +293,19 @@ export async function cambiarFormaDePago(d: FormData) {
   if (!administra || !servicio || !UUID.test(id)) redirect(`/cuenta/pedidos/${id}`);
   const { data: pedido } = await servicio.from("pedidos").select("*").eq("id", id).eq("empresa_id", empresa.id).maybeSingle();
   if (!pedido || pedido.estado !== "pago_en_proceso") redirect(`/cuenta/pedidos/${id}`);
-  if (!(await anularPagoPendiente(pedido))) redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
+  const resultado = await anularPagoPendiente(pedido);
+  if (resultado === "ya_pagada") redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
   const { data: movido } = await servicio
     .from("pedidos")
     .update({ estado: "por_pagar", stripe_sesion: null, stripe_url: null, stripe_pago: null, ficha_url: null, metodo: null })
     .eq("id", id)
     .eq("estado", "pago_en_proceso")
     .select("id");
-  if (movido?.length) await anotar(servicio, id, "ficha_anulada", { metodo: pedido.metodo }, usuario.id);
+  if (movido?.length) {
+    await anotar(servicio, id, resultado === "anulada" ? "ficha_anulada" : "ficha_dejada", { metodo: pedido.metodo, pago: pedido.stripe_pago }, usuario.id);
+  }
   revalidatePath("/cuenta", "layout");
-  redirect(`/cuenta/pedidos/${id}`);
+  redirect(`/cuenta/pedidos/${id}${resultado === "sigue_vigente" ? "?pago=ficha_vigente" : ""}`);
 }
 
 /** Manda a pagar un pedido que sigue por pagar. */
@@ -337,8 +340,11 @@ export async function cancelarPedido(d: FormData) {
   } else if (pedido.estado === "por_pagar" || pedido.estado === "pago_en_proceso") {
     // Primero se cierra el cobro (y se anula la ficha de OXXO o la transferencia
     // pendiente), para que no se pueda pagar un pedido cancelado.
+    let fichaVigente = false;
     if (pedido.estado === "pago_en_proceso") {
-      if (!(await anularPagoPendiente(pedido))) redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
+      const resultado = await anularPagoPendiente(pedido);
+      if (resultado === "ya_pagada") redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
+      fichaVigente = resultado === "sigue_vigente";
     } else {
       await cerrarCobro(pedido);
     }
@@ -359,8 +365,10 @@ export async function cancelarPedido(d: FormData) {
     if (movido?.length) {
       await servicio.from("gafetes").update({ estado: "cancelado" }).eq("pedido_id", id);
       await liberarSaldo(servicio, id);
-      await anotar(servicio, id, "cancelado", { por: "empresa" }, usuario.id);
+      await anotar(servicio, id, "cancelado", { por: "empresa", ...(fichaVigente ? { ficha_vigente: pedido.stripe_pago } : {}) }, usuario.id);
     }
+    revalidatePath("/cuenta", "layout");
+    if (fichaVigente) redirect(`/cuenta/pedidos/${id}?pago=ficha_vigente`);
   }
   revalidatePath("/cuenta", "layout");
 }
