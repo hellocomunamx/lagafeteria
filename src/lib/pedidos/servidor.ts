@@ -227,6 +227,47 @@ export async function anularPagoPendiente(
   return resultado;
 }
 
+/** Lo que hace falta para pagar una ficha de OXXO o una transferencia, para mostrarlo en el sitio. */
+export type InstruccionesPago =
+  | { tipo: "spei"; clabe: string; banco: string | null; titular: string | null; referencia: string | null; monto: number | null }
+  | { tipo: "oxxo"; numero: string; vence: string | null };
+
+type PagoConInstrucciones = {
+  next_action?: {
+    type?: string;
+    oxxo_display_details?: { number?: string | null; expires_after?: number | null };
+    display_bank_transfer_instructions?: {
+      amount_remaining?: number | null;
+      reference?: string | null;
+      financial_addresses?: { type?: string; spei?: { clabe?: string; bank_name?: string; account_holder_name?: string } }[];
+    };
+  } | null;
+};
+
+/** Datos de la ficha o de la transferencia pendiente, tal como los da Stripe. Null si no hay o Stripe no responde. */
+export async function instruccionesDePago(pagoId: string | null): Promise<InstruccionesPago | null> {
+  if (!pagoId) return null;
+  const p = await stripe<PagoConInstrucciones>("GET", `/v1/payment_intents/${pagoId}`).catch(() => null);
+  const siguiente = p?.next_action;
+  if (siguiente?.type === "oxxo_display_details" && siguiente.oxxo_display_details?.number) {
+    const vence = siguiente.oxxo_display_details.expires_after;
+    return { tipo: "oxxo", numero: siguiente.oxxo_display_details.number, vence: vence ? new Date(vence * 1000).toISOString() : null };
+  }
+  const banco = siguiente?.type === "display_bank_transfer_instructions" ? siguiente.display_bank_transfer_instructions : null;
+  const spei = banco?.financial_addresses?.find((d) => d.type === "spei")?.spei;
+  if (banco && spei?.clabe) {
+    return {
+      tipo: "spei",
+      clabe: spei.clabe,
+      banco: spei.bank_name ?? null,
+      titular: spei.account_holder_name ?? null,
+      referencia: banco.reference ?? null,
+      monto: typeof banco.amount_remaining === "number" ? banco.amount_remaining / 100 : null,
+    };
+  }
+  return null;
+}
+
 /** Cierra la sesión de pago del pedido en Stripe, para que ya no se pueda pagar. */
 export async function cerrarCobro(pedido: Pick<Pedido, "stripe_sesion">) {
   if (!pedido.stripe_sesion) return;

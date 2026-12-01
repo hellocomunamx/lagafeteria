@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { BotonEnviar } from "./BotonEnviar";
 
 /**
- * Botón de dos pasos, sin JavaScript: primero se abre y luego se confirma.
+ * Botón de dos pasos: primero se abre y luego se confirma; al confirmar, el
+ * botón muestra que se está haciendo.
  * Para acciones que no se pueden deshacer.
  */
 export function Confirmar({
@@ -9,12 +11,15 @@ export function Confirmar({
   id,
   texto,
   confirmar,
+  enviando,
   children,
 }: {
   accion: (datos: FormData) => Promise<void>;
   id: string;
   texto: string;
   confirmar: string;
+  /** Texto mientras se hace, por ejemplo «Cancelando…». */
+  enviando?: string;
   children?: ReactNode;
 }) {
   return (
@@ -25,9 +30,9 @@ export function Confirmar({
       <form action={accion} className="mt-2 rounded-tarjeta-chica bg-papel p-3">
         <input type="hidden" name="id" value={id} />
         {children ? <p className="mb-2 text-gris">{children}</p> : null}
-        <button type="submit" className="rounded-full bg-rojo-oscuro px-4 py-1.5 font-semibold text-white">
+        <BotonEnviar enviando={enviando} className="rounded-full bg-rojo-oscuro px-4 py-1.5 font-semibold text-white">
           {confirmar}
-        </button>
+        </BotonEnviar>
       </form>
     </details>
   );

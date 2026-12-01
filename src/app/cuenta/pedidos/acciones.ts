@@ -305,7 +305,7 @@ export async function cambiarFormaDePago(d: FormData) {
     await anotar(servicio, id, resultado === "anulada" ? "ficha_anulada" : "ficha_dejada", { metodo: pedido.metodo, pago: pedido.stripe_pago }, usuario.id);
   }
   revalidatePath("/cuenta", "layout");
-  redirect(`/cuenta/pedidos/${id}${resultado === "sigue_vigente" ? "?pago=ficha_vigente" : ""}`);
+  redirect(`/cuenta/pedidos/${id}?pago=${resultado === "sigue_vigente" ? "ficha_vigente" : "otra_forma"}`);
 }
 
 /** Manda a pagar un pedido que sigue por pagar. */
@@ -368,9 +368,10 @@ export async function cancelarPedido(d: FormData) {
       await anotar(servicio, id, "cancelado", { por: "empresa", ...(fichaVigente ? { ficha_vigente: pedido.stripe_pago } : {}) }, usuario.id);
     }
     revalidatePath("/cuenta", "layout");
-    if (fichaVigente) redirect(`/cuenta/pedidos/${id}?pago=ficha_vigente`);
+    redirect(`/cuenta/pedidos/${id}?pago=${fichaVigente ? "ficha_vigente" : "cancelado"}`);
   }
   revalidatePath("/cuenta", "layout");
+  redirect(`/cuenta/pedidos/${id}?pago=cancelado`);
 }
 
 /** Personas que ya tienen un gafete digital pedido o activo. */
