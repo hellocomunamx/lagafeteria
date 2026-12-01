@@ -26,7 +26,9 @@ import {
   pasosPedido,
   sigueEnGracia,
 } from "@/lib/pedidos/reglas";
-import { articulosDe, cobrarAutorizados, conceptosDe } from "@/lib/pedidos/servidor";
+import { articulosDe, cobrarAutorizados, conceptosDe, instruccionesDePago } from "@/lib/pedidos/servidor";
+import { BotonEnviar } from "@/components/cuenta/BotonEnviar";
+import { DatoCopiable } from "@/components/cuenta/Copiar";
 import { pesos } from "@/lib/precios";
 import { entregaTexto } from "@/lib/site";
 import { clienteServicio } from "@/lib/supabase/publico";
@@ -35,7 +37,7 @@ export const metadata: Metadata = { title: "Pedido" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNAS =
-  "id, folio, tipo, modalidad, conceptos, articulos, gafetes_de_saldo, envio_de_saldo, estado, material, dos_caras, piezas, fuente, por_pieza, subtotal, envio, iva, total, direccion, facturacion, solo_transferencia, metodo, ficha_url, gracia_hasta, paqueteria, guia, pagado_en, produccion_en, enviado_en, entregado_en, cancelado_en, creado_en";
+  "id, folio, tipo, modalidad, conceptos, articulos, gafetes_de_saldo, envio_de_saldo, estado, material, dos_caras, piezas, fuente, por_pieza, subtotal, envio, iva, total, direccion, facturacion, solo_transferencia, metodo, stripe_pago, ficha_url, gracia_hasta, paqueteria, guia, pagado_en, produccion_en, enviado_en, entregado_en, cancelado_en, creado_en";
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Hermosillo" });
 
@@ -94,6 +96,8 @@ export default async function Pedido({
   // Un pedido solo digital no se produce ni se envía: se activa.
   const pasos: readonly Estado[] = soloDigital ? ["por_pagar", "pagado", "entregado"] : pasosPedido;
   const enGracia = estado === "autorizado" && sigueEnGracia(pedido.gracia_hasta);
+  // Ficha de OXXO o datos de transferencia, para mostrarlos aquí sin mandar a Stripe.
+  const instrucciones = estado === "pago_en_proceso" ? await instruccionesDePago(pedido.stripe_pago) : null;
   const cerrado = estado === "cancelado" || estado === "reembolsado";
   // Pasos ya cumplidos: hacer el pedido cuenta como el primero.
   const cumplidos = pasos.indexOf(estado === "pago_en_proceso" || estado === "autorizado" ? "por_pagar" : estado) + 1;
@@ -131,6 +135,14 @@ export default async function Pedido({
           <strong>Tu {nombre.toLowerCase()} quedó guardad{prepago ? "a" : "o"}, pero no pudimos abrir la página de pago.</strong> Intenta de nuevo con el botón de pagar. Si sigue
           fallando, escríbenos desde <Link href="/contacto" className="font-semibold underline underline-offset-4">contacto</Link>.
         </p>
+      ) : regreso === "otra_forma" && estado === "por_pagar" ? (
+        <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Listo, esos datos de transferencia ya no sirven.</strong> Elige otra forma de pagar con el botón de abajo.
+        </p>
+      ) : regreso === "cancelado" && estado === "cancelado" ? (
+        <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Listo, {prepago ? "tu compra quedó cancelada" : "tu pedido quedó cancelado"}.</strong> No se cobró nada.
+        </p>
       ) : regreso === "ficha_vigente" ? (
         <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
           <strong>Listo. Ya no pagues tu ficha de OXXO anterior.</strong> OXXO no deja anularla, así que sigue activa hasta que venza. Si
@@ -161,15 +173,16 @@ export default async function Pedido({
               <div className="flex flex-wrap items-center gap-4">
                 <form action={pagarPedido}>
                   <input type="hidden" name="id" value={pedido.id} />
-                  <button type="submit" className={claseBoton}>
+                  <BotonEnviar className={claseBoton} enviando="Abriendo el pago…">
                     Pagar {pesos(Number(pedido.total))}
-                  </button>
+                  </BotonEnviar>
                 </form>
                 <Confirmar
                   accion={cancelarPedido}
                   id={pedido.id}
                   texto={prepago ? "Cancelar compra" : "Cancelar pedido"}
                   confirmar={prepago ? "Sí, cancelar esta compra" : "Sí, cancelar este pedido"}
+                  enviando="Cancelando…"
                 >
                   {prepago ? "La compra se cancela y no se cobra nada." : "El pedido se cancela y no se cobra nada. Si usaba tu saldo, regresa a tu saldo."}
                 </Confirmar>
@@ -184,28 +197,62 @@ export default async function Pedido({
           <div className="mt-4 space-y-3 text-sm">
             <p className="text-gris">
               {pedido.metodo === "oxxo"
-                ? `Paga tu ficha en cualquier OXXO. Vence a los ${pago.diasFichaOxxo} días; el pago se refleja en unas horas.`
-                : "Haz la transferencia con la CLABE y la referencia que te dimos. Normalmente se refleja en minutos."}
+                ? `Paga en cualquier OXXO con este número de referencia o con la ficha impresa. El pago se refleja en unas horas.`
+                : "Haz la transferencia desde tu banco con estos datos. Normalmente se refleja en minutos."}
             </p>
+            {instrucciones ? (
+              <dl className="divide-y divide-linea rounded-tarjeta-chica border border-linea bg-papel px-4">
+                {instrucciones.tipo === "spei" ? (
+                  <>
+                    <DatoCopiable etiqueta="CLABE" valor={instrucciones.clabe} />
+                    {instrucciones.banco ? <DatoCopiable etiqueta="Banco" valor={instrucciones.banco} /> : null}
+                    <DatoCopiable etiqueta="Beneficiario" valor={instrucciones.titular ?? "LaGafetería"} />
+                    {instrucciones.referencia ? <DatoCopiable etiqueta="Referencia o concepto" valor={instrucciones.referencia} /> : null}
+                    <DatoCopiable
+                      etiqueta="Monto exacto"
+                      valor={(instrucciones.monto ?? Number(pedido.total)).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <DatoCopiable etiqueta="Referencia OXXO" valor={instrucciones.numero} />
+                    <DatoCopiable
+                      etiqueta="Monto"
+                      valor={Number(pedido.total).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    />
+                    {instrucciones.vence ? (
+                      <div className="flex justify-between gap-4 py-2">
+                        <dt className="text-gris">Vence</dt>
+                        <dd className="font-semibold">{fechaHora(instrucciones.vence)}</dd>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </dl>
+            ) : null}
+            {instrucciones?.tipo === "spei" ? (
+              <p className="text-xs text-gris">Pon la referencia en el concepto de tu transferencia, si tu banco lo permite.</p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-4">
-              {pedido.ficha_url ? (
+              {pedido.ficha_url && (pedido.metodo === "oxxo" || !instrucciones) ? (
                 <a href={pedido.ficha_url} target="_blank" rel="noopener" className={claseBotonSecundario}>
-                  {pedido.metodo === "oxxo" ? "Ver mi ficha de OXXO" : "Ver los datos de la transferencia"}
+                  {pedido.metodo === "oxxo" ? "Ficha para imprimir" : "Ver los datos de la transferencia"}
                 </a>
               ) : null}
               {administra ? (
                 <>
                   <form action={cambiarFormaDePago}>
                     <input type="hidden" name="id" value={pedido.id} />
-                    <button type="submit" className="font-semibold text-rojo underline underline-offset-4">
+                    <BotonEnviar className="font-semibold text-rojo underline underline-offset-4" enviando="Cambiando…">
                       Mejor pagar de otra forma
-                    </button>
+                    </BotonEnviar>
                   </form>
                   <Confirmar
                     accion={cancelarPedido}
                     id={pedido.id}
                     texto={prepago ? "Cancelar compra" : "Cancelar pedido"}
                     confirmar={prepago ? "Sí, cancelar esta compra" : "Sí, cancelar este pedido"}
+                    enviando="Cancelando…"
                   >
                     {pedido.metodo === "oxxo"
                       ? "No se cobra nada. Ya no pagues tu ficha: si alguien la paga por error, te devolvemos ese dinero."
@@ -234,7 +281,7 @@ export default async function Pedido({
                   producir.
                 </p>
                 {administra ? (
-                  <Confirmar accion={cancelarPedido} id={pedido.id} texto="Cancelar pedido" confirmar="Sí, cancelar este pedido">
+                  <Confirmar accion={cancelarPedido} id={pedido.id} texto="Cancelar pedido" confirmar="Sí, cancelar este pedido" enviando="Cancelando…">
                     Se libera el cargo de tu tarjeta y no se cobra nada.
                   </Confirmar>
                 ) : null}
