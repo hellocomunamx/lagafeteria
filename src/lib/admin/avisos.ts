@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { correoActivo, enviarCorreo } from "@/lib/correo";
 import { site, urlAbsoluta } from "@/lib/site";
 import { escapar } from "@/lib/solicitudes";
@@ -11,18 +12,22 @@ import { RUTA_ADMIN } from "./ruta";
 export async function avisarAdmin(opts: { asunto: string; lineas: string[]; ruta: string; boton: string }) {
   if (!correoActivo()) return;
   const liga = urlAbsoluta(`${RUTA_ADMIN}${opts.ruta}`);
-  try {
-    await enviarCorreo({
-      para: site.correo,
-      asunto: opts.asunto,
-      texto: [...opts.lineas, "", `${opts.boton}: ${liga}`].join("\n"),
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1B1F3B;">${opts.lineas
-        .map((l) => `<p style="margin:0 0 10px;">${escapar(l)}</p>`)
-        .join("")}<p style="margin:16px 0 0;"><a href="${escapar(liga)}">${escapar(opts.boton)}</a></p></div>`,
-    });
-  } catch {
-    // El aviso es una cortesía.
-  }
+  // Sale después de responder (en Cloudflare, con waitUntil): quien entra, compra
+  // o diseña no espera al correo, ni se queda colgado si el correo tarda.
+  after(async () => {
+    try {
+      await enviarCorreo({
+        para: site.correo,
+        asunto: opts.asunto,
+        texto: [...opts.lineas, "", `${opts.boton}: ${liga}`].join("\n"),
+        html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1B1F3B;">${opts.lineas
+          .map((l) => `<p style="margin:0 0 10px;">${escapar(l)}</p>`)
+          .join("")}<p style="margin:16px 0 0;"><a href="${escapar(liga)}">${escapar(opts.boton)}</a></p></div>`,
+      });
+    } catch {
+      // El aviso es una cortesía.
+    }
+  });
 }
 
 const METODOS = { constancia: "constancia de situación fiscal", ine: "INE y prueba del negocio", correo: "correo con el dominio del negocio" } as const;
