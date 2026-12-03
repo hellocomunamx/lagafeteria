@@ -57,7 +57,11 @@ export default function Inicio() {
               Diseña tu gafete, sube a tu equipo como te acomode y revisa cada uno antes de pagar.
               Impresos en PVC, digitales o los dos, con envíos a todo México.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <p className="mt-6 text-base text-tinta">
+              Desde <strong className="text-2xl font-extrabold">{pesos(precioMinimo)}</strong> por pieza según la cantidad,{" "}
+              {notaIva}. Ves tu precio al momento, sin dejar tus datos.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
               <Boton href="/cotizar">{CTA_TEXTO}</Boton>
               <Boton href="/plataforma" variante="secundario">
                 Conocer la plataforma

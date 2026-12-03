@@ -3,10 +3,10 @@ import { DiagramaGafete } from "@/components/DiagramaGafete";
 import { Faq } from "@/components/Faq";
 import { JsonLd } from "@/components/JsonLd";
 import { MuestraMaterial } from "@/components/MuestraMaterial";
-import { Cierre, Portada, Seccion } from "@/components/ui";
+import { Cierre, Portada, PrecioRapido, Seccion } from "@/components/ui";
 import type { Faq as FaqItem } from "@/lib/faqs";
 import { grosorTexto, materiales, medidas, zonas } from "@/lib/materiales";
-import { notaIva, pesos } from "@/lib/precios";
+import { notaIva, pesos, precioMinimo } from "@/lib/precios";
 import { migas, paginaFaq } from "@/lib/schema";
 import { metadatos } from "@/lib/seo";
 
@@ -54,6 +54,7 @@ export default function Materiales() {
   return (
     <>
       <Portada migas={rutaMigas} titulo="Materiales, grosores y medidas de gafetes y credenciales">
+        <PrecioRapido desde={pesos(precioMinimo)} nota={notaIva} className="mb-6" />
         <p>
           Todos los gafetes y credenciales impresos son tarjetas tamaño CR80 de{" "}
           <strong className="text-tinta">
