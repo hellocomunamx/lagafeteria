@@ -13,6 +13,7 @@ import { claveDe, normalizar } from "@/lib/cuenta/texto";
 import { DATOS_DE_ENTRADA, type FilaImportada, type Resultado } from "@/lib/cuenta/tipos";
 import { revisarAviso } from "@/lib/pedidos/abierto";
 import { revisarDespues } from "@/lib/seguridad/revisar";
+import { avisarAdmin, avisarVerificacion } from "@/lib/admin/avisos";
 import { carta, site } from "@/lib/site";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +33,7 @@ const refrescar = () => revalidatePath("/cuenta", "layout");
 // --- Empresa ---------------------------------------------------------------
 
 export async function crearEmpresa(_: Resultado, d: FormData): Promise<Resultado> {
-  const { supabase } = await requerirUsuario();
+  const { supabase, usuario } = await requerirUsuario();
   const nombre = texto(d, "nombre", 120);
   if (!nombre) return { error: "Escribe el nombre de tu empresa." };
   const { data, error } = await supabase.rpc("crear_empresa", {
@@ -41,6 +42,18 @@ export async function crearEmpresa(_: Resultado, d: FormData): Promise<Resultado
   });
   if (error || !data) return { error: error?.code === "P0001" ? error.message : ERROR_GENERAL };
   await recordarEmpresa(data);
+  const giro = texto(d, "giro", 80);
+  await avisarAdmin({
+    asunto: `Empresa nueva: ${nombre}`,
+    lineas: [
+      `Se registró ${nombre} en ${site.nombre}.`,
+      ...(giro ? [`Giro: ${giro}.`] : []),
+      ...(usuario.email ? [`Cuenta: ${usuario.email}.`] : []),
+      "Te avisamos otra vez cuando mande su verificación para aprobarla.",
+    ],
+    ruta: `/clientes/${data}`,
+    boton: "Ver la empresa",
+  });
   refrescar();
   // Si venía del carrito, regresa a pagar. Si no, lo primero que se le pide a una
   // empresa nueva es verificarla; puede dejarlo para después.
@@ -55,7 +68,7 @@ export async function guardarConstancia(entrada: {
   fechaLeida: boolean;
   carta: boolean;
 }): Promise<Resultado> {
-  const { supabase, empresa, administra, esEvento } = await requerirEmpresa();
+  const { supabase, empresa, administra, esEvento, usuario } = await requerirEmpresa();
   if (!administra) return { error: "Solo quien administra la empresa puede verificarla." };
   if (esEvento) return { error: "Los eventos usan la verificación de su organización: verifícala desde tu empresa." };
   if (entrada?.carta !== true) return { error: "Para continuar, debes aceptar la carta de responsabilidad: léela y marca la casilla «Acepto la carta de responsabilidad»." };
@@ -82,6 +95,7 @@ export async function guardarConstancia(entrada: {
     });
   if (error) return { error: error.code === "P0001" ? error.message : ERROR_GENERAL };
   revisarDespues([{ bucket: "constancias", ruta, origen: "verificacion" }]);
+  await avisarVerificacion(empresa, "constancia", usuario.email);
   refrescar();
   return { ok: "Recibimos tu constancia." };
 }
