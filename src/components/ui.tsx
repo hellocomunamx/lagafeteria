@@ -134,3 +134,15 @@ export function Cierre({ titulo, texto = CIERRE_TEXTO }: { titulo: string; texto
     </section>
   );
 }
+
+/** Precio de entrada y botón al cotizador, para quien llega de un anuncio o una búsqueda. */
+export function PrecioRapido({ desde, nota, className = "" }: { desde: string; nota: string; className?: string }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${className}`}>
+      <p className="text-base text-tinta">
+        Desde <strong className="text-2xl font-extrabold">{desde}</strong> por pieza según la cantidad, {nota}.
+      </p>
+      <Boton href="/cotizar">{CTA_TEXTO}</Boton>
+    </div>
+  );
+}
