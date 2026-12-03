@@ -1,5 +1,6 @@
 "use server";
 
+import { pesos } from "@/lib/precios";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ import {
   sigueEnGracia,
   soloTransferencia,
 } from "@/lib/pedidos/reglas";
-import { abrirCobro, anotar, anularPagoPendiente, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
+import { abrirCobro, anotar, anularPagoPendiente, avisarInterno, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
 import { cotizarPedido, esModalidad, llevaDigital, llevaImpreso } from "@/lib/pedidos/digital";
 import { stripeActivo } from "@/lib/stripe";
 import { clienteServicio } from "@/lib/supabase/publico";
@@ -268,7 +269,14 @@ export async function crearPedido(entrada: EntradaPedido): Promise<{ url?: strin
   await revisarAviso(empresa.id);
   revalidatePath("/cuenta", "layout");
 
-  // Cubierto completo con saldo: no hay nada que cobrar.
+  // Cubierto completo con saldo: no hay nada que cobrar (el aviso sale al marcarlo pagado).
+  if (c.total > 0) {
+    await avisarInterno(
+      `Pedido nuevo ${pedido.folio}: ${empresa.nombre}`,
+      [`${empresa.nombre} hizo el pedido ${pedido.folio}: ${c.piezas} gafetes y credenciales (${modalidad}), ${pesos(c.total)} con IVA.`, "Está por pagar; te avisamos cuando llegue el pago."],
+      pedido.id,
+    );
+  }
   if (c.total === 0) {
     await marcarPagado(servicio, pedido, { metodo: "saldo", pago: null });
     return { pedido: pedido.id, pagado: true };
@@ -335,7 +343,13 @@ export async function cancelarPedido(d: FormData) {
   if (!pedido) return;
   if (pedido.estado === "autorizado") {
     if (sigueEnGracia(pedido.gracia_hasta)) {
-      await cancelarAutorizado(servicio, pedido, usuario.id, "empresa");
+      if (await cancelarAutorizado(servicio, pedido, usuario.id, "empresa")) {
+        await avisarInterno(
+          `Pedido ${pedido.folio} cancelado por ${empresa.nombre}`,
+          [`${empresa.nombre} canceló el pedido ${pedido.folio} dentro de los minutos de gracia; el cargo a la tarjeta no se hizo.`],
+          id,
+        );
+      }
     }
   } else if (pedido.estado === "por_pagar" || pedido.estado === "pago_en_proceso") {
     // Primero se cierra el cobro (y se anula la ficha de OXXO o la transferencia
@@ -366,6 +380,7 @@ export async function cancelarPedido(d: FormData) {
       await servicio.from("gafetes").update({ estado: "cancelado" }).eq("pedido_id", id);
       await liberarSaldo(servicio, id);
       await anotar(servicio, id, "cancelado", { por: "empresa", ...(fichaVigente ? { ficha_vigente: pedido.stripe_pago } : {}) }, usuario.id);
+      await avisarInterno(`Pedido ${pedido.folio} cancelado por ${empresa.nombre}`, [`${empresa.nombre} canceló el pedido ${pedido.folio} antes de pagarlo.`], id);
     }
     revalidatePath("/cuenta", "layout");
     redirect(`/cuenta/pedidos/${id}?pago=${fichaVigente ? "ficha_vigente" : "cancelado"}`);

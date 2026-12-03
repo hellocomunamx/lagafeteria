@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarActividad } from "@/lib/admin/avisos";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -60,6 +61,7 @@ export async function invitarUsuario(_: Resultado, d: FormData): Promise<Resulta
   if (!invitadas.length) return { error: fallas.join(" ") };
 
   const nombres = invitadas.map((i) => i.empresa).join(", ");
+  await avisarActividad(empresa, "Invitación al equipo", [`${usuario.email ?? "Alguien"} invitó a ${correo} a ${nombres}.`]);
   const pendientes = fallas.length ? ` No se pudo en ${fallas.join(" ")}` : "";
   const envio = await mandarCorreoInvitacion(supabase, usuario, correo, invitadas);
   const aviso = `Mándale esta liga para que cree su cuenta o entre: ${envio.liga}`;

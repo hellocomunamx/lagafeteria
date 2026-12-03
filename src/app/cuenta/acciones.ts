@@ -13,7 +13,7 @@ import { claveDe, normalizar } from "@/lib/cuenta/texto";
 import { DATOS_DE_ENTRADA, type FilaImportada, type Resultado } from "@/lib/cuenta/tipos";
 import { revisarAviso } from "@/lib/pedidos/abierto";
 import { revisarDespues } from "@/lib/seguridad/revisar";
-import { avisarAdmin, avisarVerificacion } from "@/lib/admin/avisos";
+import { avisarActividad, avisarAdmin, avisarVerificacion } from "@/lib/admin/avisos";
 import { carta, site } from "@/lib/site";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -438,6 +438,9 @@ export async function importarEmpleados(
     if (error) return { error: ERROR_GENERAL };
     await revisarAviso(empresa.id);
   }
+  await avisarActividad(empresa, "Equipo desde Excel", [
+    `${empresa.nombre} subió su Excel del equipo: ${nuevas.length} ${nuevas.length === 1 ? "persona nueva" : "personas nuevas"} y ${cambios.size} ${cambios.size === 1 ? "actualizada" : "actualizadas"}.`,
+  ]);
   refrescar();
   return { ok: "Listo.", nuevas: nuevas.length, actualizadas: cambios.size };
 }

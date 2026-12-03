@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarActividad } from "@/lib/admin/avisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { recordarEmpresa, requerirEmpresa } from "@/lib/cuenta/sesion";
@@ -78,6 +79,9 @@ export async function crearEvento(_: Resultado, d: FormData): Promise<Resultado>
     evento_sede: datos.sede,
     categorias: datos.categorias,
   });
+  await avisarActividad(organizacion, "Evento nuevo", [
+    `${organizacion.nombre} creó el evento «${datos.nombre}», del ${datos.inicio} al ${datos.fin}${datos.sede ? `, en ${datos.sede}` : ""}.`,
+  ]);
   await recordarEmpresa(evento);
   refrescar();
   redirect("/cuenta/evento?nuevo=1");

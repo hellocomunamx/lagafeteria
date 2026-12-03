@@ -41,3 +41,26 @@ export function avisarVerificacion(empresa: { nombre: string }, metodo: keyof ty
     boton: "Revisar en el panel",
   });
 }
+
+/** Aviso de algo que hizo un cliente, con liga a su ficha en el panel. */
+export function avisarActividad(empresa: { id: string; nombre: string }, asunto: string, lineas: string[]) {
+  return avisarAdmin({ asunto: `${asunto}: ${empresa.nombre}`, lineas, ruta: `/clientes/${empresa.id}`, boton: "Ver la empresa" });
+}
+
+/**
+ * Aviso de cuenta nueva, al entrar por primera vez (liga, código o Google).
+ * Se reconoce porque el correo se acaba de confirmar en una cuenta recién creada.
+ */
+export async function avisarSiEsCuentaNueva(usuario: { email?: string; created_at?: string; email_confirmed_at?: string | null } | null | undefined) {
+  if (!usuario?.email || !usuario.created_at) return;
+  const ahora = Date.now();
+  const creada = Date.parse(usuario.created_at);
+  const confirmada = usuario.email_confirmed_at ? Date.parse(usuario.email_confirmed_at) : creada;
+  if (ahora - creada > 24 * 3600_000 || ahora - confirmada > 5 * 60_000) return;
+  await avisarAdmin({
+    asunto: `Cuenta nueva: ${usuario.email}`,
+    lineas: [`${usuario.email} acaba de crear su cuenta en ${site.nombre}.`, "Si viene por invitación, ya pertenece a una empresa; si no, el siguiente paso es registrar la suya."],
+    ruta: "/clientes",
+    boton: "Ver clientes",
+  });
+}

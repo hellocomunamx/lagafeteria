@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarSiEsCuentaNueva } from "@/lib/admin/avisos";
 import { redirect } from "next/navigation";
 import { origenSolicitud, proveedoresActivos } from "@/lib/cuenta/sesion";
 import { LARGO_MINIMO_CONTRASENA } from "@/lib/cuenta/roles";
@@ -119,10 +120,11 @@ export async function verificarCodigo(_: EstadoAcceso, datos: FormData): Promise
   if (codigo.length < 6) return { paso: "codigo", correo, error: "Escribe el código de 6 dígitos." };
   if (!(await dentroDelLimite("LIMITE_ACCESO", await ipActual()))) return { paso: "codigo", correo, error: MENSAJE_LIMITE };
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.auth.verifyOtp({ email: correo, token: codigo, type: "email" });
+  const { data: sesion, error } = await supabase.auth.verifyOtp({ email: correo, token: codigo, type: "email" });
   if (error) {
     return { paso: "codigo", correo, error: "El código no es correcto o ya venció. Pide uno nuevo." };
   }
+  await avisarSiEsCuentaNueva(sesion.user);
   redirect(destinoSeguro(datos.get("siguiente")) ?? (await tomarSiguiente()) ?? "/cuenta");
 }
 
