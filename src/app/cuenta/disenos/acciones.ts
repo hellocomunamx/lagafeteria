@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarActividad } from "@/lib/admin/avisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { camposDe } from "@/lib/cuenta/consultas";
@@ -98,6 +99,7 @@ export async function crearDiseno(_: Resultado, d: FormData): Promise<Resultado>
     .select("id")
     .single();
   if (error || !data) return { error: ERROR_GENERAL };
+  await avisarActividad(empresa, "Diseño nuevo", [`${empresa.nombre} creó el diseño «${nombre}» (plantilla ${plantilla}).`]);
   refrescar();
   redirect(`/cuenta/disenos/${data.id}`);
 }
@@ -258,6 +260,9 @@ export async function guardarGafetesListos(caras: CaraSubida[]): Promise<Resulta
   });
   if (sobran.length) await supabase.storage.from("gafetes").remove(sobran);
   revisarDespues(caras.map((c) => ({ bucket: "gafetes", ruta: c.ruta, origen: "gafete" as const })));
+  await avisarActividad(empresa, "Gafetes ya diseñados", [
+    `${empresa.nombre} subió sus propios gafetes ya diseñados: ${personas.length === 1 ? "1 persona" : `${personas.length} personas`}.`,
+  ]);
   refrescar();
   return { ok: "Gafetes guardados." };
 }
