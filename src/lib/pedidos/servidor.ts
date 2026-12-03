@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { type Correo, correoActivo, enviarCorreo, enviarCorreos } from "@/lib/correo";
 import { correoGafeteDigital } from "@/lib/cuenta/correo-digital";
 import { correoEstadoPedido, type EtapaCorreo, type ExtrasCorreo } from "./correos-estado";
@@ -45,6 +46,15 @@ export async function avisarInterno(asunto: string, lineas: string[], pedidoId: 
   } catch {
     // El aviso es una cortesía: el pedido ya quedó guardado.
   }
+}
+
+/**
+ * El mismo correo interno, pero después de responder (en Cloudflare, con
+ * waitUntil). Para avisos que salen mientras el cliente compra o cancela: así
+ * no espera al correo antes de llegar a pagar.
+ */
+export function avisarInternoDespues(asunto: string, lineas: string[], pedidoId: string): void {
+  after(() => avisarInterno(asunto, lineas, pedidoId));
 }
 
 // ---------------------------------------------------------------------------

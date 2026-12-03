@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { type ArticuloCarrito, carritoMaximoArticulos, cotizarCarrito, limpiarArticulo } from "@/lib/carrito";
 import { miAceptacion, requerirEmpresa } from "@/lib/cuenta/sesion";
 import { type AprobacionPedido, type FacturacionCopiada, pedidosAbiertosMaximo, soloTransferencia } from "@/lib/pedidos/reglas";
-import { abrirCobro, anotar, avisarInterno } from "@/lib/pedidos/servidor";
+import { abrirCobro, anotar, avisarInternoDespues } from "@/lib/pedidos/servidor";
 import { stripeActivo } from "@/lib/stripe";
 import { clienteServicio } from "@/lib/supabase/publico";
 import type { Json } from "@/lib/supabase/tipos";
@@ -95,7 +95,7 @@ export async function comprarCarrito(entrada: EntradaCompra): Promise<{ url?: st
     .single();
   if (error || !pedido) return { error: "No pudimos guardar tu compra. Intenta de nuevo." };
   await anotar(servicio, pedido.id, "creado", { tipo: "prepago", piezas: c.piezas, envios: c.envios, total: c.total }, usuario.id);
-  await avisarInterno(
+  avisarInternoDespues(
     `Compra nueva ${pedido.folio}: ${empresa.nombre}`,
     [`${empresa.nombre} hizo la compra ${pedido.folio} desde el carrito: ${c.piezas} gafetes y credenciales, ${pesos(c.total)} con IVA.`, "Está por pagar; te avisamos cuando llegue el pago."],
     pedido.id,
