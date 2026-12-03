@@ -12,6 +12,7 @@ import { correoActivo, enviarCorreo } from "@/lib/correo";
 import { carta, site } from "@/lib/site";
 import { revisarDespues } from "@/lib/seguridad/revisar";
 import { clienteServicio } from "@/lib/supabase/publico";
+import { avisarVerificacion } from "@/lib/admin/avisos";
 
 const ERROR_GENERAL = "No pudimos guardar. Intenta de nuevo.";
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -66,6 +67,7 @@ export async function guardarIne(entrada: {
   revisarDespues(
     [ruta, reverso, prueba].filter((r): r is string => Boolean(r)).map((r) => ({ bucket: "constancias", ruta: r, origen: "verificacion" as const })),
   );
+  await avisarVerificacion(empresa, "ine", sesion.usuario.email, negocio);
   revalidatePath("/cuenta", "layout");
   return { ok: "Recibimos tu verificación." };
 }
@@ -124,6 +126,7 @@ export async function confirmarCodigoCorreo(entrada: { codigo: string; carta: bo
   });
   if (error) return { error: error.code === "P0001" ? error.message : ERROR_GENERAL };
   almacen.delete({ name: COOKIE_CODIGO, path: "/cuenta" });
+  await avisarVerificacion(sesion.empresa, "correo", sesion.usuario.email, datos.negocio);
   revalidatePath("/cuenta", "layout");
   return { ok: "Correo confirmado. Tu verificación quedó en revisión." };
 }
