@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { NuevoPedido, type FuenteVista } from "@/components/cuenta/NuevoPedido";
 import { GafeteSvg } from "@/components/diseno/GafeteSvg";
-import { constanciaDe, puedePedir } from "@/lib/cuenta/constancia";
+import { constanciaDe, esGenerica, puedePedir } from "@/lib/cuenta/constancia";
 import { ligasDe } from "@/lib/cuenta/fotos";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
 import { rutasDe } from "@/lib/diseno/limpiar";
@@ -105,7 +105,7 @@ export default async function Nuevo({
         <p className="mt-1 text-gris">
           {constancia?.estado === "pendiente"
             ? "En cuanto la aprobemos vas a poder pedir. Normalmente tarda menos de un día hábil."
-            : "Así comprobamos que los gafetes y credenciales son de tu empresa. Con RFC o sin RFC, y solo una vez."}{" "}
+            : "Así comprobamos que los gafetes y credenciales son de tu empresa. Con RFC o sin RFC, y solo una vez. ¿No son para una empresa? Si no llevan ninguna marca, quedan listos al instante."}{" "}
           <Link href="/cuenta/verificacion" className={liga}>
             {constancia?.estado === "pendiente" ? "Ver mi verificación" : "Verificar mi empresa"}
           </Link>
@@ -270,6 +270,12 @@ export default async function Nuevo({
   return (
     <div className="space-y-5">
       {encabezado}
+      {esGenerica(constancia) ? (
+        <p className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Tu cuenta es para gafetes sin marca.</strong> Antes de producir revisamos que no lleven nombre, logo ni datos
+          de ninguna empresa o marca. Si alguno los lleva, te escribimos para corregirlo o cancelarlo.
+        </p>
+      ) : null}
       <NuevoPedido
         fuentes={vistas}
         muestras={muestras}

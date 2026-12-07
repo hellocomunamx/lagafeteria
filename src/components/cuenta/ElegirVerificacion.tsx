@@ -13,7 +13,7 @@ export function ElegirVerificacion({ formas }: { formas: Partial<Record<MetodoVe
     <div className="space-y-5">
       <fieldset>
         <legend className="font-semibold">¿Con qué quieres verificar tu empresa?</legend>
-        <div className={`mt-3 grid gap-3 ${metodos.length > 2 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
+        <div className={`mt-3 grid gap-3 ${metodos.length === 3 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
           {metodos.map((m) => {
             const info = verificacion.metodos[m];
             const activo = elegido === m;

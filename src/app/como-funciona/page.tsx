@@ -51,10 +51,12 @@ export default function ComoFunciona() {
             ))}
           </ul>
           <p>
-            En las tres aceptas una carta de responsabilidad y la revisamos a mano, normalmente en
-            menos de un día hábil. Se hace una sola vez: al aprobarse, tu plataforma muestra la
-            insignia «Empresa verificada» y ya puedes pedir. No hacemos gafetes ni credenciales de
-            una empresa distinta a la que hace el pedido.
+            En las tres primeras aceptas una carta de responsabilidad y la revisamos a mano, normalmente
+            en menos de un día hábil. Se hace una sola vez: al aprobarse, tu plataforma muestra la
+            insignia «Empresa verificada» y ya puedes pedir. Si tus gafetes no son para una empresa,
+            declaras que no llevan ninguna marca y pides al momento; revisamos cada pedido antes de
+            producirlo. No hacemos gafetes ni credenciales de una empresa distinta a la que hace el
+            pedido.
           </p>
         </div>
       </Seccion>

@@ -4,15 +4,15 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { regimenesFiscales } from "@/lib/cuenta/catalogos";
 import { COOKIE_CODIGO, MINUTOS_CODIGO, nuevoCodigo, revisarCodigo } from "@/lib/cuenta/codigo-correo";
-import { constanciaDe, esCorreoGratuito, ligaValida } from "@/lib/cuenta/constancia";
+import { constanciaDe, esCorreoGratuito, esUsoGenerico, ligaValida, USOS_GENERICOS } from "@/lib/cuenta/constancia";
 import { RFC_VALIDO } from "@/lib/cuenta/constancia-datos";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
 import type { Resultado } from "@/lib/cuenta/tipos";
 import { correoActivo, enviarCorreo } from "@/lib/correo";
-import { carta, site } from "@/lib/site";
+import { carta, cartaGenerica, site } from "@/lib/site";
 import { revisarDespues } from "@/lib/seguridad/revisar";
 import { clienteServicio } from "@/lib/supabase/publico";
-import { avisarVerificacion } from "@/lib/admin/avisos";
+import { avisarActividad, avisarVerificacion } from "@/lib/admin/avisos";
 
 const ERROR_GENERAL = "No pudimos guardar. Intenta de nuevo.";
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -70,6 +70,36 @@ export async function guardarIne(entrada: {
   await avisarVerificacion(empresa, "ine", sesion.usuario.email, negocio);
   revalidatePath("/cuenta", "layout");
   return { ok: "Recibimos tu verificación." };
+}
+
+/**
+ * Gafetes genéricos o sin marca: la persona declara que no llevan nombre, logo
+ * ni datos de ninguna empresa o marca. Queda lista al instante; cada pedido
+ * de esta cuenta pasa por revisión antes de producir.
+ */
+export async function declararGenerico(entrada: { uso: string; sinMarca: boolean; carta: boolean }): Promise<Resultado> {
+  const { sesion, error: noPuede } = await revisarQuePuede();
+  if (noPuede) return { error: noPuede };
+  if (!esUsoGenerico(entrada?.uso)) return { error: "Elige para qué son tus gafetes." };
+  if (entrada?.sinMarca !== true || entrada?.carta !== true) {
+    return { error: `Para continuar, marca la casilla «${cartaGenerica.casilla}»` };
+  }
+  const { supabase, empresa, usuario } = sesion;
+  const { error } = await supabase.from("constancias").insert({
+    empresa_id: empresa.id,
+    metodo: "generico",
+    uso: entrada.uso,
+    carta_version: cartaGenerica.version,
+  });
+  if (error) return { error: error.code === "P0001" ? error.message : ERROR_GENERAL };
+  await avisarActividad(empresa, "Cuenta de gafetes sin marca", [
+    `${empresa.nombre} declaró que sus gafetes no llevan nombre, logo ni datos de ninguna empresa o marca.`,
+    `Uso: ${USOS_GENERICOS[entrada.uso].toLowerCase()}.`,
+    ...(usuario.email ? [`La declaró: ${usuario.email}.`] : []),
+    "Quedó lista al instante. Cada pedido de esta cuenta llega marcado para que lo revises antes de producir.",
+  ]);
+  revalidatePath("/cuenta", "layout");
+  return { ok: "¡Listo! Ya puedes hacer tu pedido." };
 }
 
 /** Manda un código de 6 dígitos al correo de la empresa. */

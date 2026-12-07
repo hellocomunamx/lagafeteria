@@ -82,7 +82,7 @@ export default async function Resumen() {
                 />
                 <path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M8 12.3l2.7 2.7L16.2 9.5" />
               </svg>
-              Empresa verificada
+              {constancia?.metodo === "generico" ? "Lista para pedir" : "Empresa verificada"}
             </Link>
           ) : null}
         </p>
@@ -112,7 +112,7 @@ export default async function Resumen() {
                   ? "No pudimos aceptar la verificación de tu empresa."
                   : "Falta verificar tu empresa."}
             </strong>{" "}
-            {constancia ? (constancia.motivo ? `Motivo: ${constancia.motivo}` : "") : "Lo necesitas antes de tu primer pedido. Con RFC o sin RFC: tú eliges cómo."}{" "}
+            {constancia ? (constancia.motivo ? `Motivo: ${constancia.motivo}` : "") : "Lo necesitas antes de tu primer pedido. Con RFC o sin RFC, o al instante si tus gafetes no llevan ninguna marca."}{" "}
             <Link href="/cuenta/verificacion" className="font-semibold underline underline-offset-4">
               {constancia?.estado === "retirada" ? "Verificarla otra vez" : constancia ? "Intentar de nuevo" : "Verificarla ahora"}
             </Link>

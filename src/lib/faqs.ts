@@ -106,6 +106,11 @@ export const faqsGenerales: Faq[] = [
     respuesta: `Tu correo y verificar tu empresa antes del primer pedido. Tú eliges cómo: con la ${constancia.nombre} (de no más de ${site.constanciaMeses} meses), con tu INE y una prueba de tu negocio (la liga a tus redes o a Google Maps, o una foto de tu local), o con un correo con el dominio de tu empresa. En todos los casos aceptas una carta de responsabilidad y lo revisamos a mano. Así nadie puede mandar a hacer gafetes con el nombre o el logo de tu empresa. Se hace una sola vez y, al aprobarse, tu plataforma muestra la insignia «Empresa verificada».`,
   },
   {
+    pregunta: "¿Puedo pedir gafetes genéricos o que no sean para una empresa?",
+    respuesta:
+      "Sí. Si tus gafetes son para un evento personal o familiar, un club o grupo, tu propio uso o gafetes genéricos, eliges «No son para una empresa» y declaras que no llevan nombre, logo ni datos de ninguna empresa o marca. Puedes pedir al momento, sin papeles. Antes de producir cada pedido revisamos el diseño: si lleva una marca o el nombre de una empresa, te escribimos para corregirlo o cancelarlo.",
+  },
+  {
     pregunta: "¿Puedo pedir gafetes si no tengo RFC?",
     respuesta:
       "Sí. Muchos negocios trabajan sin RFC y también son bienvenidos. Verificas tu negocio con tu INE y una prueba de que el negocio es tuyo: la liga a su Facebook, Instagram o Google Maps, o una foto del local, la fachada, el menú o el uniforme donde se vea el mismo nombre que llevarán los gafetes. Lo revisamos a mano, normalmente en menos de un día hábil. Eso sí, sin RFC no podemos emitir una factura a tu nombre.",
@@ -213,7 +218,7 @@ export const faqsGenerales: Faq[] = [
   {
     pregunta: "¿Qué gafetes o credenciales no hacen?",
     respuesta:
-      "No hacemos identificaciones oficiales ni documentos de gobierno, y tampoco gafetes o credenciales de una empresa distinta a la que hace el pedido. Solo producimos identificaciones internas de tu propia organización, y por eso verificamos tu empresa antes del primer pedido (con tu constancia fiscal, tu INE y una prueba de tu negocio, o un correo de tu empresa): el nombre debe coincidir con el de los gafetes.",
+      "No hacemos identificaciones oficiales ni documentos de gobierno, y tampoco gafetes o credenciales de una empresa distinta a la que hace el pedido. Solo producimos identificaciones internas de tu propia organización, y por eso verificamos tu empresa antes del primer pedido (con tu constancia fiscal, tu INE y una prueba de tu negocio, o un correo de tu empresa): el nombre debe coincidir con el de los gafetes. Los gafetes genéricos o sin marca sí los hacemos, siempre que no lleven el nombre, el logo ni los datos de ninguna empresa o marca.",
   },
   {
     pregunta: "¿Cómo protegen mi cuenta y la de mi equipo?",

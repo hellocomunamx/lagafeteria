@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { palabrasSensibles, textosDeDiseno } from "@/lib/admin/alertas";
-import { constanciaDe, puedePedir } from "@/lib/cuenta/constancia";
+import { ALERTA_GENERICA, constanciaDe, esGenerica, puedePedir } from "@/lib/cuenta/constancia";
 import { miAceptacion, requerirEmpresa } from "@/lib/cuenta/sesion";
 import { type MaterialId, materiales } from "@/lib/materiales";
 import { revisarAviso } from "@/lib/pedidos/abierto";
@@ -59,8 +59,9 @@ export async function crearPedido(entrada: EntradaPedido): Promise<{ url?: strin
   if (!administra) return { error: SOLO_ADMIN };
   const servicio = clienteServicio();
   if (!servicio || !stripeActivo()) return { error: SIN_ACTIVAR };
-  if (!puedePedir(await constanciaDe(supabase, empresa.id))) {
-    return { error: "Para hacer tu primer pedido necesitamos verificar tu empresa. Hazlo en Verificación: con RFC o sin RFC." };
+  const verificada = await constanciaDe(supabase, empresa.id);
+  if (!puedePedir(verificada)) {
+    return { error: "Para hacer tu primer pedido necesitamos verificar tu empresa. Hazlo en Verificación: con RFC, sin RFC o, si tus gafetes no llevan ninguna marca, al instante." };
   }
   if (entrada?.aprobado !== true) return { error: "Confirma que revisaste la vista previa de tus gafetes." };
 
@@ -163,6 +164,8 @@ export async function crearPedido(entrada: EntradaPedido): Promise<{ url?: strin
     ...usados.flatMap((f) => textosDeDiseno(f)),
     ...elegidas.flatMap((g) => [g.valores?.puesto, g.valores?.departamento]),
   ]);
+  // Gafetes sin marca: cada pedido se revisa antes de producir, no solo el primero.
+  if (esGenerica(verificada)) alertas.unshift(ALERTA_GENERICA);
 
   const { data: pedido, error } = await servicio
     .from("pedidos")
