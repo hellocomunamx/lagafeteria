@@ -19,7 +19,14 @@ export default async function NuevaEmpresa({ searchParams }: { searchParams: Pro
       <Bloque className="mt-6">
         <Formulario accion={crearEmpresa} boton="Crear mi plataforma" className="space-y-5">
           {siguiente ? <input type="hidden" name="siguiente" value={siguiente} /> : null}
-          <Entrada etiqueta="Nombre de tu empresa" name="nombre" required maxLength={120} autoFocus />
+          <Entrada
+            etiqueta="Nombre de tu empresa"
+            name="nombre"
+            required
+            maxLength={120}
+            autoFocus
+            ayuda="¿No son para una empresa? Escribe un nombre que te ayude a reconocerlos, como «Boda de Ana y Luis» o «Gafetes genéricos». En el siguiente paso eliges «No son para una empresa» y pides al instante."
+          />
           <GiroChips opciones={opcionesGiro} opcional />
         </Formulario>
       </Bloque>

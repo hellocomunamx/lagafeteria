@@ -77,7 +77,7 @@ export const constancia = {
 export const verificacion = {
   nombre: "Verificación de tu empresa",
   corto:
-    "Antes de tu primer pedido verificamos que los gafetes sean de tu propia empresa. Tú eliges cómo: con tu Constancia de Situación Fiscal, con tu INE y una prueba de tu negocio, o con un correo de tu empresa.",
+    "Antes de tu primer pedido verificamos que los gafetes sean de tu propia empresa. Tú eliges cómo: con tu Constancia de Situación Fiscal, con tu INE y una prueba de tu negocio, o con un correo de tu empresa. ¿No son para una empresa? Si tus gafetes no llevan ninguna marca, quedan listos al instante.",
   motivo:
     "Así nadie puede mandar a hacer gafetes y credenciales con el nombre o el logo de tu empresa. Si no tienes RFC no hay problema: con tu INE y la liga a las redes o al Google Maps de tu negocio, o una foto del local, también se puede.",
   /** Desplegable «¿Por qué necesitan verificar mi empresa?». */
@@ -99,7 +99,26 @@ export const verificacion = {
       texto: "Si tienes un correo con el dominio de tu negocio (por ejemplo, tu@tunegocio.com). Te mandamos un código para confirmarlo.",
       etiqueta: "",
     },
+    generico: {
+      titulo: "No son para una empresa",
+      texto:
+        "Gafetes genéricos o sin marca: un evento personal o familiar, un club o grupo, o tu propio uso. Sin papeles y al instante, si no llevan nombre, logo ni datos de ninguna empresa o marca.",
+      etiqueta: "Al instante",
+    },
   },
+} as const;
+
+/** Declaración para gafetes genéricos o sin marca. Cambia la versión si cambia el texto. */
+export const cartaGenerica = {
+  version: "generico-2026-12-07",
+  titulo: "Declaración de gafetes sin marca",
+  casilla: "Es para uso genérico: mis gafetes no llevan nombre, logo ni datos de ninguna empresa o marca.",
+  puntos: [
+    "Mis gafetes y credenciales no llevan el nombre, el logo, los colores ni los datos de ninguna empresa, marca, escuela, autoridad o dependencia de gobierno.",
+    "No los usaré para hacerme pasar por el personal de otra organización ni por una autoridad.",
+    "Cada pedido lo revisa una persona antes de producirlo. Si un diseño lleva una marca o una empresa, LaGafetería no lo imprime y me escribe para corregirlo o cancelarlo.",
+    "Si algo de esto no es cierto, respondo yo, y no LaGafetería, por los daños que cause a terceros.",
+  ],
 } as const;
 
 /** Carta de responsabilidad que se acepta al verificar la empresa. Cambia la versión si cambia el texto. */

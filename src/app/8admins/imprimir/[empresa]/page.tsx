@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { separarAlertas } from "@/lib/cuenta/constancia";
 import { notFound } from "next/navigation";
 import {
   ImprimirGafetes,
@@ -277,9 +278,15 @@ async function ImprimirPedido({
       <p className="text-gris">
         {empresa.nombre}. Sale de la copia que se guardó al hacer el pedido: el diseño y los datos que la empresa aprobó.
       </p>
-      {pedido.alertas.length ? (
+      {separarAlertas(pedido.alertas).generica ? (
         <p role="alert" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
-          <strong>Revisa antes de producir.</strong> Aquí se menciona: {pedido.alertas.join(", ")}. Confirma que la empresa tiene derecho a
+          <strong>Cuenta de gafetes sin marca.</strong> Revisa que los gafetes no lleven nombre, logo ni datos de ninguna empresa o marca
+          antes de producir. Si los llevan, no se imprimen: escríbele para corregirlo o cancelarlo.
+        </p>
+      ) : null}
+      {separarAlertas(pedido.alertas).palabras.length ? (
+        <p role="alert" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
+          <strong>Revisa antes de producir.</strong> Aquí se menciona: {separarAlertas(pedido.alertas).palabras.join(", ")}. Confirma que la empresa tiene derecho a
           usar esos nombres.
         </p>
       ) : null}

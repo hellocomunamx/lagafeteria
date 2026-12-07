@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bloque } from "@/components/cuenta/Entrada";
 import { PorQueConstancia } from "@/components/cuenta/PorQueConstancia";
+import { DeclararGenerico } from "@/components/cuenta/DeclararGenerico";
 import { ElegirVerificacion } from "@/components/cuenta/ElegirVerificacion";
 import { SubirConstancia } from "@/components/cuenta/SubirConstancia";
 import { SubirIne } from "@/components/cuenta/SubirIne";
 import { VerificarCorreo } from "@/components/cuenta/VerificarCorreo";
-import { constanciaDe, esCorreoGratuito, fechaLarga, nombreMetodo, ventanaDeEmision } from "@/lib/cuenta/constancia";
+import { constanciaDe, esCorreoGratuito, esGenerica, esUsoGenerico, fechaLarga, nombreMetodo, USOS_GENERICOS, ventanaDeEmision } from "@/lib/cuenta/constancia";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
 import { correoActivo } from "@/lib/correo";
 import { site, verificacion as textos } from "@/lib/site";
@@ -52,7 +53,22 @@ export default async function PaginaConstancia({ searchParams }: { searchParams:
         <PorQueConstancia className="mt-3" />
       </div>
 
-      {actual?.estado === "aprobada" ? (
+      {actual?.estado === "aprobada" && esGenerica(actual) ? (
+        <Bloque>
+          <p className="font-semibold text-[#0a5c3b]">✓ Tu cuenta está lista para gafetes sin marca.</p>
+          <p className="mt-1 text-sm text-gris">
+            {esUsoGenerico(actual.uso) ? `${USOS_GENERICOS[actual.uso]}. ` : ""}Ya puedes hacer pedidos. Antes de producir
+            cada uno, revisamos que tus gafetes no lleven nombre, logo ni datos de ninguna empresa o marca.
+          </p>
+          <p className="mt-2 text-sm text-gris">
+            ¿Después quieres gafetes con el nombre o el logo de tu negocio? Escríbenos a{" "}
+            <a href={`mailto:${site.correo}`} className="underline">{site.correo}</a> y cambiamos tu verificación.
+          </p>
+          <p className="mt-3">
+            <Link href="/cuenta/pedidos/nuevo" className="font-semibold text-rojo underline underline-offset-4">Hacer mi pedido</Link>
+          </p>
+        </Bloque>
+      ) : actual?.estado === "aprobada" ? (
         <Bloque>
           <p className="font-semibold text-[#0a5c3b]">✓ Tu empresa está verificada.</p>
           <p className="mt-1 text-sm text-gris">
@@ -113,6 +129,7 @@ export default async function PaginaConstancia({ searchParams }: { searchParams:
             correo: conCorreo ? (
               <VerificarCorreo nombreEmpresa={empresa.nombre} correoSugerido={miCorreo && !esCorreoGratuito(miCorreo) ? miCorreo : ""} />
             ) : null,
+            generico: <DeclararGenerico />,
           }}
         />
       ) : null}

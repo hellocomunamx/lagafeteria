@@ -11,10 +11,33 @@ import type { Database } from "@/lib/supabase/tipos";
 export type EstadoConstancia = "pendiente" | "aprobada" | "rechazada" | "retirada";
 export type Constancia = Database["public"]["Tables"]["constancias"]["Row"];
 
-export type MetodoVerificacion = "constancia" | "ine" | "correo";
-export const METODOS: MetodoVerificacion[] = ["constancia", "ine", "correo"];
+export type MetodoVerificacion = "constancia" | "ine" | "correo" | "generico";
+export const METODOS: MetodoVerificacion[] = ["constancia", "ine", "correo", "generico"];
 export const nombreMetodo = (metodo: string | null | undefined) =>
-  metodo === "ine" ? "INE y prueba del negocio" : metodo === "correo" ? "Correo de la empresa" : "Constancia fiscal";
+  metodo === "ine"
+    ? "INE y prueba del negocio"
+    : metodo === "correo"
+      ? "Correo de la empresa"
+      : metodo === "generico"
+        ? "Gafetes sin marca"
+        : "Constancia fiscal";
+
+/**
+ * Gafetes genéricos o sin marca: para qué son. La cuenta queda aprobada al
+ * instante, pero cada pedido pasa por revisión antes de producir.
+ */
+export const USOS_GENERICOS = {
+  evento: "Evento personal o familiar",
+  grupo: "Club, grupo o voluntariado",
+  personal: "Uso personal",
+  generico: "Gafetes genéricos o en blanco",
+  otro: "Otro",
+} as const;
+export type UsoGenerico = keyof typeof USOS_GENERICOS;
+export const esUsoGenerico = (v: unknown): v is UsoGenerico => typeof v === "string" && v in USOS_GENERICOS;
+export const esGenerica = (c: Pick<Constancia, "metodo"> | null | undefined) => c?.metodo === "generico";
+/** La alerta que lleva cada pedido de una cuenta de gafetes sin marca. */
+export const ALERTA_GENERICA = "Cuenta de gafetes sin marca: revisa que no lleven nombre, logo ni datos de ninguna empresa o marca";
 
 /** Correos gratuitos: no sirven para comprobar que el correo es de la empresa. */
 const CORREOS_GRATUITOS = new Set([
@@ -85,3 +108,9 @@ export const fechaLarga = (iso: string) =>
     year: "numeric",
     timeZone: "America/Hermosillo",
   });
+
+/** Separa la alerta de cuenta sin marca de las palabras sensibles de un pedido. */
+export const separarAlertas = (alertas: string[]) => ({
+  generica: alertas.includes(ALERTA_GENERICA),
+  palabras: alertas.filter((a) => a !== ALERTA_GENERICA),
+});
