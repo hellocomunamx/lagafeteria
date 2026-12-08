@@ -17,7 +17,7 @@ import { funcionesPlataforma, modalidadesDetalle, portalEmpleados, verificacione
 import { envio, notaIva, paqueteDistinto, paqueteVigenciaMeses, paquetes, pesos, precioMinimo, precioPaquete, textoEnviosIncluidos } from "@/lib/precios";
 import { paginaFaq, producto, video, videoEventos, videoPitch } from "@/lib/schema";
 import { metadatos } from "@/lib/seo";
-import { entregaTexto, site } from "@/lib/site";
+import { entregaTexto, site, verificacion } from "@/lib/site";
 
 export const metadata = metadatos({
   titulo: `${site.titulo} | ${site.nombre}`,
@@ -34,6 +34,7 @@ const preguntasInicio = [
   "¿Qué es un gafete digital?",
   "¿Qué pasa cuando alguien escanea el código QR de un gafete?",
   "¿Puedo comprar en línea sin hablar con nadie?",
+  "¿Puedo pedir gafetes genéricos o que no sean para una empresa?",
   "¿Hay pedido mínimo?",
 ];
 const faqsInicio = preguntasInicio.flatMap((p) => faqsGenerales.filter((f) => f.pregunta === p));
@@ -253,6 +254,22 @@ export default function Inicio() {
             </li>
           ))}
         </ul>
+        <div id="sin-marca" className="mt-8 scroll-mt-28 rounded-tarjeta border-2 border-tinta p-6 sm:p-8">
+          <p className="font-mano text-2xl text-rojo">Nuevo: gafetes sin marca</p>
+          <h3 className="mt-1 text-2xl font-extrabold">¿No son para una empresa? También te los hacemos.</h3>
+          <p className="mt-2 max-w-2xl text-gris">
+            Para un evento familiar, tu club, tu grupo o gafetes genéricos: al verificar tu cuenta
+            eliges «{verificacion.metodos.generico.titulo}» y pides al momento, sin papeles. Solo
+            cuida que no lleven el nombre, el logo ni los datos de ninguna empresa o marca; antes de
+            producir cada pedido le damos una revisada al diseño.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Boton href="/cuenta">Crear mi cuenta gratis</Boton>
+            <Link href="/como-funciona#verificacion" className="font-semibold text-rojo underline underline-offset-4">
+              Ver cómo funciona
+            </Link>
+          </div>
+        </div>
       </Seccion>
 
       <Seccion titulo="Tres formas de empezar tu gafete" fondo>
