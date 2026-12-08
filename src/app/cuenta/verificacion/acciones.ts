@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { cookies } from "next/headers";
 import { regimenesFiscales } from "@/lib/cuenta/catalogos";
 import { COOKIE_CODIGO, MINUTOS_CODIGO, nuevoCodigo, revisarCodigo } from "@/lib/cuenta/codigo-correo";
 import { constanciaDe, esCorreoGratuito, esUsoGenerico, ligaValida, USOS_GENERICOS } from "@/lib/cuenta/constancia";
 import { RFC_VALIDO } from "@/lib/cuenta/constancia-datos";
+import { correoCuentaLista } from "@/lib/cuenta/correo-lista";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
 import type { Resultado } from "@/lib/cuenta/tipos";
 import { correoActivo, enviarCorreo } from "@/lib/correo";
@@ -98,6 +100,17 @@ export async function declararGenerico(entrada: { uso: string; sinMarca: boolean
     ...(usuario.email ? [`La declaró: ${usuario.email}.`] : []),
     "Quedó lista al instante. Cada pedido de esta cuenta llega marcado para que lo revises antes de producir.",
   ]);
+  // «Tu cuenta está lista», a quien la declaró. Sale después de responder; si falla, no pasa nada.
+  if (usuario.email && correoActivo()) {
+    const para = usuario.email;
+    after(async () => {
+      try {
+        await enviarCorreo({ para, ...correoCuentaLista(empresa.nombre) });
+      } catch {
+        // El correo es una cortesía: la cuenta ya quedó lista.
+      }
+    });
+  }
   revalidatePath("/cuenta", "layout");
   return { ok: "¡Listo! Ya puedes hacer tu pedido." };
 }
