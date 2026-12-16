@@ -246,11 +246,14 @@ export function servicio(opts: {
   };
 }
 
-export function comoHacerlo(pasos: { titulo: string; texto: string }[]) {
+export function comoHacerlo(
+  pasos: { titulo: string; texto: string }[],
+  nombre = "Cómo pedir gafetes y credenciales para empleados en LaGafetería",
+) {
   return {
     "@context": "https://schema.org",
     "@type": "HowTo",
-    name: "Cómo pedir gafetes y credenciales para empleados en LaGafetería",
+    name: nombre,
     inLanguage: site.idioma,
     step: pasos.map((p, i) => ({
       "@type": "HowToStep",
@@ -389,7 +392,15 @@ export function glosarioSchema(opts: {
 }
 
 /** Página de guía o artículo de referencia. */
-export function articulo(opts: { titulo: string; descripcion: string; ruta: string; publicado: string; actualizado: string }) {
+export function articulo(opts: {
+  titulo: string;
+  descripcion: string;
+  ruta: string;
+  publicado: string;
+  actualizado: string;
+  /** Temas del artículo; si no se dan, los de la guía de medidas. */
+  temas?: string[];
+}) {
   return {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -404,7 +415,7 @@ export function articulo(opts: { titulo: string; descripcion: string; ruta: stri
     author: { "@id": ORG_ID },
     publisher: { "@id": ORG_ID },
     about: [
-      { "@type": "Thing", name: "Tamaño de gafetes y credenciales" },
+      ...(opts.temas ?? ["Tamaño de gafetes y credenciales"]).map((name) => ({ "@type": "Thing", name })),
       { "@type": "Thing", name: "CR80", sameAs: "https://en.wikipedia.org/wiki/ISO/IEC_7810" },
     ],
   };

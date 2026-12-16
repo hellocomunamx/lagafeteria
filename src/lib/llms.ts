@@ -30,6 +30,7 @@ import {
 } from "./precios";
 import { grosorTexto, materiales, medidas, zonas } from "./materiales";
 import { faqsMedidas, guiaMedidasTexto, medidaCorta, rutaGuiaMedidas } from "./guia-medidas";
+import { faqsFormatos, formatosTexto, rutaFormatos } from "./formatos-gafetes";
 import { accionesPlataforma, ajustesPlataforma, formasDeCargar, funcionesPlataforma, verificaciones } from "./plataforma";
 import { rutasCiudades, rutasGiros, rutasPrincipales } from "./rutas";
 import { adicionalesPendientes } from "./contacto";
@@ -56,6 +57,7 @@ const datosClave = () =>
     `- Materiales: ${materiales.filter((m) => m.disponible).map((m) => `${m.nombre} de ${grosorTexto(m)}${m.extra ? `, ${pesos(m.extra)} más por pieza` : ""}`).join("; ")}.`,
     `- Paquetes prepagados: ${paquetes.map((p) => `${p.piezas} gafetes por ${pesos(p.piezas * p.porPieza)} MXN con ${textoEnviosIncluidos(p.envios)}`).join("; ")}. Vigencia de ${paqueteVigenciaMeses} meses. Son de PVC estándar impresos a una cara y no incluyen ${paqueteNoIncluye}. ${paqueteSaldoIguales} ${paqueteDistinto}`,
     `- Medida de un gafete: tamaño estándar CR80 (ISO/IEC 7810 ID-1), ${medidaCorta}, igual que una tarjeta bancaria; grosor de 0.76 mm. Guía de tamaños y glosario: ${urlAbsoluta(rutaGuiaMedidas)}`,
+    `- Formatos de gafete gratis para imprimir (PDF llenable y Word editable, CR80, sin registro): ${urlAbsoluta(rutaFormatos)}`,
     `- Archivo de diseño: gafete de ${medidas.ancho} × ${medidas.alto} mm; archivo con margen de corte (sangrado) de ${zonas[0].medida} a ${medidas.resolucionDpi} dpi; textos a ${medidas.margenSeguro} mm o más del corte.`,
     `- Forma de pago: pago único por gafete. No hay suscripción, mensualidad ni costo por usar la plataforma.`,
     `- Medios de pago: tarjeta de crédito o débito, efectivo en OXXO o transferencia (SPEI), en línea desde la plataforma. Los pedidos de ${pago.soloTransferenciaDesdePiezas} gafetes o más, o de ${pesos(pago.soloTransferenciaDesdeTotal)} MXN o más, se pagan solo por transferencia.`,
@@ -165,6 +167,12 @@ ${preguntas(faqsGenerales)}
 ${guiaMedidasTexto(urlAbsoluta(rutaGuiaMedidas))}
 
 ${preguntas(faqsMedidas)}
+
+## Formatos de gafetes gratis para imprimir
+
+${formatosTexto(urlAbsoluta(rutaFormatos))}
+
+${preguntas(faqsFormatos)}
 
 ## Por giro
 
