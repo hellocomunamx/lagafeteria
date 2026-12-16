@@ -6,12 +6,14 @@ import { EnlaceCuenta } from "./cuenta/EnlaceCuenta";
 import { Logo } from "./Logo";
 import { Boton, Contenedor } from "./ui";
 
-export const navegacion: { href: string; texto: string; textoLargo?: string }[] = [
+/** soloMovil: no cabe en la barra de escritorio; sigue en el menú del celular y en el pie. */
+export const navegacion: { href: string; texto: string; textoLargo?: string; soloMovil?: boolean }[] = [
   { href: "/como-funciona", texto: "Cómo funciona" },
   { href: "/plataforma", texto: "Plataforma" },
   { href: "/precios", texto: "Precios" },
   { href: "/medidas-de-gafetes", texto: "Medidas", textoLargo: "Medidas y glosario" },
-  { href: "/gafetes-para", texto: "Por giro" },
+  { href: "/gafetes-para", texto: "Por giro", soloMovil: true },
+  { href: "/formatos-de-gafetes", texto: "Formatos gratis", textoLargo: "Formatos gratis" },
   { href: "/preguntas-frecuentes", texto: "Preguntas" },
 ];
 
@@ -34,8 +36,8 @@ export function Encabezado() {
         <Link href="/" aria-label="LaGafetería, inicio" className="shrink-0">
           <Logo className="h-auto max-[399px]:w-[7.5rem] max-[339px]:w-[6.5rem]" />
         </Link>
-        <nav aria-label="Principal" className="hidden items-center gap-6 whitespace-nowrap lg:flex lg:gap-4 xl:gap-7">
-          {navegacion.map((n) => (
+        <nav aria-label="Principal" className="hidden items-center gap-6 whitespace-nowrap lg:flex lg:gap-2 xl:gap-6">
+          {navegacion.filter((n) => !n.soloMovil).map((n) => (
             <Link key={n.href} href={n.href} title={n.textoLargo} className="font-medium hover:text-rojo">
               {n.texto}
             </Link>
