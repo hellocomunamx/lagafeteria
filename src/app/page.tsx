@@ -81,7 +81,7 @@ export default function Inicio() {
             {/* <a> normal, no <Link>: Link no vuelve a bajar si la URL ya trae este #. */}
             <a
               href="#cuanto-te-cuesta"
-              className="group mt-4 inline-flex max-w-xl items-center gap-2 rounded-full border border-linea bg-white px-4 py-2 text-sm transition-colors hover:border-tinta"
+              className="group mt-4 flex w-fit max-w-xl items-center gap-2 rounded-full border border-linea bg-white px-4 py-2 text-sm transition-colors hover:border-tinta"
             >
               <span aria-hidden className="font-mano text-lg leading-none text-rojo">$</span>
               <span>
@@ -90,6 +90,17 @@ export default function Inicio() {
               </span>
               <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
             </a>
+            <Link
+              href="/formatos-de-gafetes"
+              className="group mt-3 flex w-fit max-w-xl items-center gap-2 rounded-full border border-linea bg-white px-4 py-2 text-sm transition-colors hover:border-tinta"
+            >
+              <span className="rounded-full bg-resaltador px-2 py-0.5 text-xs font-semibold">Gratis</span>
+              <span>
+                ¿Necesitas salir del paso?{" "}
+                <span className="font-semibold underline underline-offset-4">Formatos de gafete en PDF y Word</span>
+              </span>
+              <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+            </Link>
           </div>
           <HeroAnimado />
         </Contenedor>
