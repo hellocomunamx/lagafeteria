@@ -187,7 +187,11 @@ export default function MedidasDeGafetes() {
             </p>
             <p className="mt-4">
               ¿No tienes diseño? En el cotizador eliges una plantilla y ves cómo queda cada gafete
-              antes de pagar.
+              antes de pagar. Si solo necesitas salir del paso, descarga nuestros{" "}
+              <Link href="/formatos-de-gafetes" className="font-semibold text-rojo underline underline-offset-4">
+                formatos de gafetes gratis
+              </Link>{" "}
+              en PDF y Word.
             </p>
           </div>
         </div>
