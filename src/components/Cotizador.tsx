@@ -26,6 +26,7 @@ import { ArmaPaquete } from "./ArmaPaquete";
 import { BotonAgregar } from "./carrito/BotonAgregar";
 import { IncluyePaquete } from "./IncluyePaquete";
 import { MuestraMaterial } from "./MuestraMaterial";
+import { Personaje } from "./Personaje";
 import { VistaGafete } from "./VistaGafete";
 
 type Estado = { tipo: "inactivo" | "enviando" | "listo" | "error"; mensaje?: string };
@@ -414,7 +415,10 @@ export function Cotizador() {
           </table>
 
           <section aria-labelledby="antes-de-pagar" className="mt-4 rounded-tarjeta-chica bg-papel px-4 py-3 text-sm">
-            <h3 id="antes-de-pagar" className="font-bold">Antes de pagar</h3>
+            <h3 id="antes-de-pagar" className="flex items-center gap-2 font-bold">
+              <Personaje className="size-8 shrink-0" />
+              Antes de pagar
+            </h3>
             <dl className="mt-1 space-y-1.5">
               {antesDeComprar(c).map((x) => (
                 <div key={x.titulo}>

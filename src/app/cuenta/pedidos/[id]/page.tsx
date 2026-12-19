@@ -28,6 +28,8 @@ import {
 } from "@/lib/pedidos/reglas";
 import { articulosDe, cobrarAutorizados, cobroCompletado, conceptosDe, instruccionesDePago } from "@/lib/pedidos/servidor";
 import { BotonEnviar } from "@/components/cuenta/BotonEnviar";
+import { Ayudante } from "@/components/Ayudante";
+import { destinosValidos } from "@/lib/ayuda";
 import { RevisarPagoEnUnMomento } from "@/components/cuenta/RevisarPagoEnUnMomento";
 import { DatoCopiable } from "@/components/cuenta/Copiar";
 import { pesos } from "@/lib/precios";
@@ -51,7 +53,7 @@ export default async function Pedido({
 }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const { supabase, empresa, administra } = await requerirEmpresa();
+  const { supabase, usuario, empresa, administra } = await requerirEmpresa();
   // Si ya se le acabaron los minutos de gracia, se cobra antes de mostrarlo.
   const servicio = clienteServicio();
   if (servicio) await cobrarAutorizados(servicio, id).catch(() => null);
@@ -112,6 +114,9 @@ export default async function Pedido({
       ? await servicio.from("pedidos").select("stripe_sesion").eq("id", pedido.id).eq("empresa_id", empresa.id).maybeSingle()
       : { data: null };
   const confirmando = sesion?.stripe_sesion ? await cobroCompletado(sesion) : false;
+  // Gafi celebra solo lo que ya está comprobado en la base (el aviso firmado de
+  // Stripe llegó), nunca por el parámetro de regreso del pago.
+  const confirmado = estado === "pagado" && Boolean(pedido.pagado_en) && regreso !== "saldo";
   const cerrado = estado === "cancelado" || estado === "reembolsado";
   // Pasos ya cumplidos: hacer el pedido cuenta como el primero.
   const cumplidos = pasos.indexOf(estado === "pago_en_proceso" || estado === "autorizado" ? "por_pagar" : estado) + 1;
@@ -172,6 +177,27 @@ export default async function Pedido({
           <strong>Estamos confirmando tu pago.</strong> Suele tardar unos segundos; esta página se actualiza sola.
           <RevisarPagoEnUnMomento />
         </p>
+      ) : null}
+
+      {confirmado ? (
+        <Ayudante
+          clave={`pagado-${pedido.id}`}
+          sesion={usuario.id}
+          variante="celebra"
+          titulo={prepago ? "¡Tu pago está confirmado!" : "¡Recibimos tu pago!"}
+          texto={
+            prepago
+              ? "Tus gafetes ya están a tu favor. Sigue con tu diseño y los datos de tu equipo; los imprimimos cuando hagas tu pedido."
+              : soloDigital
+                ? "Revisamos tu pedido y activamos los gafetes digitales en el celular de cada persona. Te avisamos por correo."
+                : `Lo revisamos y pasa a producción. Tus gafetes llegan en ${entregaTexto}, contados desde que apruebas la vista previa.`
+          }
+          destinos={destinosValidos(
+            prepago && administra
+              ? [{ texto: "Crear mi diseño", href: "/cuenta/disenos/nuevo" }, { texto: "Subir a mi equipo", href: "/cuenta/equipo/importar" }]
+              : [{ texto: "Ver mis pedidos", href: "/cuenta/pedidos" }],
+          )}
+        />
       ) : null}
 
       <section className="rounded-tarjeta border border-linea bg-white p-5 sm:p-6">
