@@ -14,8 +14,9 @@ const TRAZOS: Record<(typeof zonas)[number]["id"], string> = {
  * Vista del gafete: cómo se ve terminado y por dónde pasa el corte. La persona
  * puede cargar su propio diseño; el archivo se queda en su navegador.
  */
-export function VistaGafete({ material }: { material?: Material | null }) {
+export function VistaGafete({ material, dosCaras = false }: { material?: Material | null; dosCaras?: boolean }) {
   const [modo, setModo] = useState<"resultado" | "guias">("resultado");
+  const [cara, setCara] = useState<"frente" | "vuelta">("frente");
   const [vertical, setVertical] = useState(false);
   const [ranura, setRanura] = useState(false);
   const [imagen, setImagen] = useState<string>();
@@ -67,8 +68,27 @@ export function VistaGafete({ material }: { material?: Material | null }) {
         </p>
       )}
 
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Lado del gafete">
+        {(["frente", "vuelta"] as const).map((x) => (
+          <button
+            key={x}
+            type="button"
+            aria-pressed={cara === x}
+            onClick={() => setCara(x)}
+            className={`rounded-full border px-3.5 py-1 text-sm font-semibold ${cara === x ? "border-tinta bg-tinta text-white" : "border-linea bg-white hover:border-tinta"}`}
+          >
+            {x === "frente" ? "Frente" : "Vuelta"}
+          </button>
+        ))}
+        <span className="text-xs text-gris">
+          {dosCaras ? "Impreso por frente y vuelta." : "Impreso a una cara: la vuelta va en blanco."}
+        </span>
+      </div>
+
       <DiagramaGafete
         modo={modo}
+        cara={cara}
+        dosCaras={dosCaras}
         vertical={vertical}
         imagen={imagen}
         ranura={ranura}

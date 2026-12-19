@@ -79,6 +79,104 @@ function Muestra({ w, h, s, vertical }: { w: number; h: number; s: number; verti
   );
 }
 
+/** Reverso de muestra: datos de devolución y el QR que verifica. Todo ficticio. */
+function Reverso({ w, h, s, vertical, impreso }: { w: number; h: number; s: number; vertical: boolean; impreso: boolean }) {
+  const fuente = { fontFamily: "var(--font-titulos)", fontWeight: 800 } as const;
+  if (!impreso) {
+    return (
+      <g>
+        <rect x={-s} y={-s} width={w + s * 2} height={h + s * 2} fill="#fff" />
+        <text x={w / 2} y={h / 2} textAnchor="middle" fontSize={3.4} fill={GRIS}>
+          Vuelta sin imprimir (una cara)
+        </text>
+      </g>
+    );
+  }
+  const centro = w / 2;
+  return (
+    <g>
+      <rect x={-s} y={-s} width={w + s * 2} height={h + s * 2} fill="#fff" />
+      <rect x={-s} y={h - 6} width={w + s * 2} height={6 + s} fill={ROJO} />
+      {vertical ? (
+        <>
+          <text x={centro} y={11} textAnchor="middle" fontSize={4} fill={TINTA} style={fuente}>
+            TU EMPRESA
+          </text>
+          <text x={centro} y={18} textAnchor="middle" fontSize={2.7} fill={GRIS}>
+            Si encuentras este gafete,
+          </text>
+          <text x={centro} y={21.5} textAnchor="middle" fontSize={2.7} fill={GRIS}>
+            devuélvelo a Recursos Humanos.
+          </text>
+          <Qr x={centro - 9} y={30} lado={18} />
+          <text x={centro} y={53} textAnchor="middle" fontSize={2.7} fill={TINTA}>
+            Escanea para verificar
+          </text>
+          <text x={centro} y={57} textAnchor="middle" fontSize={2.7} fill={TINTA}>
+            que está vigente
+          </text>
+        </>
+      ) : (
+        <>
+          <text x={6} y={10} fontSize={4} fill={TINTA} style={fuente}>
+            TU EMPRESA
+          </text>
+          <text x={6} y={17} fontSize={2.8} fill={GRIS}>
+            Si encuentras este gafete,
+          </text>
+          <text x={6} y={20.6} fontSize={2.8} fill={GRIS}>
+            devuélvelo a Recursos Humanos.
+          </text>
+          <text x={6} y={30} fontSize={2.8} fill={TINTA}>
+            Escanea el código para
+          </text>
+          <text x={6} y={33.6} fontSize={2.8} fill={TINTA}>
+            verificar que está vigente.
+          </text>
+          <Qr x={w - 6 - 18} y={8} lado={18} />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Marcas de corte en las esquinas, por fuera del margen de corte, como en una prueba de imprenta. */
+function MarcasDeCorte({ w, h, s }: { w: number; h: number; s: number }) {
+  const largo = 4;
+  const hueco = s + 1;
+  const marcas: string[] = [];
+  for (const x of [0, w]) {
+    for (const y of [0, h]) {
+      const dx = x === 0 ? -1 : 1;
+      const dy = y === 0 ? -1 : 1;
+      marcas.push(`M${x + dx * hueco} ${y}h${dx * largo}`, `M${x} ${y + dy * hueco}v${dy * largo}`);
+    }
+  }
+  return <path d={marcas.join(" ")} stroke={TINTA} strokeWidth={0.25} fill="none" />;
+}
+
+/** Regla en milímetros bajo el gafete. */
+function Regla({ w, y }: { w: number; y: number }) {
+  const rayas = [];
+  for (let mm = 0; mm <= Math.floor(w); mm++) {
+    const largo = mm % 10 === 0 ? 2.4 : mm % 5 === 0 ? 1.6 : 0.9;
+    rayas.push(<line key={mm} x1={mm} x2={mm} y1={y} y2={y + largo} stroke={TINTA} strokeWidth={0.18} />);
+    if (mm % 10 === 0) {
+      rayas.push(
+        <text key={`t${mm}`} x={mm} y={y + 5} fontSize={2.1} fill={GRIS} textAnchor="middle">
+          {mm}
+        </text>,
+      );
+    }
+  }
+  return (
+    <g aria-hidden="true">
+      <line x1={0} x2={w} y1={y} y2={y} stroke={TINTA} strokeWidth={0.25} />
+      {rayas}
+    </g>
+  );
+}
+
 /**
  * Dibujo a escala (1 unidad = 1 mm) de un gafete CR80.
  * - modo "guias": el archivo completo con sangrado, línea de corte y zona segura.
@@ -90,9 +188,15 @@ export function DiagramaGafete({
   imagen,
   ranura = false,
   grosorMm = 0.76,
+  cara = "frente",
+  dosCaras = true,
   className = "",
 }: {
   modo: "guias" | "resultado";
+  /** Qué lado se dibuja. El diseño del cliente solo se muestra en el frente. */
+  cara?: "frente" | "vuelta";
+  /** Si la vuelta va impresa; si no, se dibuja en blanco. */
+  dosCaras?: boolean;
   vertical?: boolean;
   /** Diseño del cliente (URL local). Si falta, se dibuja un gafete de muestra. */
   imagen?: string;
@@ -108,11 +212,13 @@ export function DiagramaGafete({
   const r = medidas.radioEsquina;
   const guias = modo === "guias";
   const aire = guias ? 8 : 5;
-  const abajo = guias ? aire : 15;
+  const abajo = guias ? aire + 8 : 15;
   const canto = Math.max(0.9, grosorMm * 3.5);
 
   const corte = <rect x={0} y={0} width={w} height={h} rx={r} />;
-  const diseno = imagen ? (
+  const diseno = cara === "vuelta" ? (
+    <Reverso w={w} h={h} s={s} vertical={vertical} impreso={dosCaras} />
+  ) : imagen ? (
     <image
       href={imagen}
       x={-s}
@@ -143,8 +249,8 @@ export function DiagramaGafete({
       role="img"
       aria-label={
         guias
-          ? `Gafete de ${medidas.ancho} por ${medidas.alto} milímetros con su margen de corte, línea de corte y zona segura`
-          : `Vista del gafete terminado, con canto de ${grosorMm} milímetros`
+          ? `${cara === "vuelta" ? "Vuelta" : "Frente"} del gafete de ${medidas.ancho} por ${medidas.alto} milímetros con su margen de corte, marcas de corte, línea de corte, zona segura y regla en milímetros`
+          : `Vista del ${cara === "vuelta" ? "reverso" : "frente"} del gafete terminado, con canto de ${grosorMm} milímetros`
       }
       className={className}
     >
@@ -198,6 +304,8 @@ export function DiagramaGafete({
             strokeDasharray="2.2 1.2"
           />
           {ranuraForma}
+          <MarcasDeCorte w={w} h={h} s={s} />
+          <Regla w={w} y={h + s + 3} />
           <g fontSize={3} fill={GRIS} textAnchor="middle">
             <text x={w / 2} y={-s - 2.6}>
               {w} mm

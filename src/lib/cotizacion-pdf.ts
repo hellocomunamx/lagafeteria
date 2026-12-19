@@ -4,6 +4,7 @@
  */
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from "pdf-lib";
 import {
+  antesDeComprar,
   condiciones,
   type DatosCotizacion,
   fechaLarga,
@@ -69,7 +70,7 @@ export async function generarPdfCotizacion(
 
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const pagina = pdf.addPage([ANCHO, ALTO]);
+  let pagina = pdf.addPage([ANCHO, ALTO]);
   const derechaX = ANCHO - MARGEN;
   let y = ALTO - MARGEN;
 
@@ -144,35 +145,50 @@ export async function generarPdfCotizacion(
     y -= t.fuerte ? 30 : 18;
   }
 
-  // Condiciones.
-  y -= 14;
-  pagina.drawText("Condiciones", { x: MARGEN, y, size: 11, font: negrita, color: tinta });
-  y -= 18;
-  for (const c of condiciones(d)) {
-    const lineas = partir(c, normal, 9.5, ANCHO - MARGEN * 2 - 14);
-    pagina.drawCircle({ x: MARGEN + 3, y: y + 3, size: 1.6, color: rojo });
-    for (const l of lineas) {
-      pagina.drawText(l, { x: MARGEN + 14, y, size: 9.5, font: normal, color: gris });
-      y -= 13;
+  // Si lo que sigue ya no cabe arriba del pie, continúa en otra página.
+  const cabe = (alto: number) => {
+    if (y - alto >= MARGEN + 40) return;
+    pagina = pdf.addPage([ANCHO, ALTO]);
+    y = ALTO - MARGEN;
+  };
+  const lista = (titulo: string, renglones: string[]) => {
+    y -= 14;
+    cabe(34);
+    pagina.drawText(titulo, { x: MARGEN, y, size: 11, font: negrita, color: tinta });
+    y -= 18;
+    for (const c of renglones) {
+      const lineas = partir(c, normal, 9.5, ANCHO - MARGEN * 2 - 14);
+      cabe(lineas.length * 13);
+      pagina.drawCircle({ x: MARGEN + 3, y: y + 3, size: 1.6, color: rojo });
+      for (const l of lineas) {
+        pagina.drawText(l, { x: MARGEN + 14, y, size: 9.5, font: normal, color: gris });
+        y -= 13;
+      }
+      y -= 3;
     }
-    y -= 3;
-  }
+  };
 
-  // Pie.
-  pagina.drawLine({
-    start: { x: MARGEN, y: MARGEN + 26 },
-    end: { x: derechaX, y: MARGEN + 26 },
-    thickness: 0.6,
-    color: linea,
-  });
-  pagina.drawText(`${site.nombre} · ${site.dominio} · ${site.correo}`, {
-    x: MARGEN,
-    y: MARGEN + 10,
-    size: 9,
-    font: normal,
-    color: gris,
-  });
-  derecha(pagina, `Powered by ${figalo.nombre}`, derechaX, MARGEN + 10, normal, 9, gris);
+  // Para comprar: el desglose del envío, cuándo empieza la entrega y la verificación.
+  lista("Antes de pagar", antesDeComprar(d.cotizacion).map((x) => `${x.titulo}: ${x.texto}`));
+  lista("Condiciones", condiciones(d));
+
+  // Pie, en cada página.
+  for (const hoja of pdf.getPages()) {
+    hoja.drawLine({
+      start: { x: MARGEN, y: MARGEN + 26 },
+      end: { x: derechaX, y: MARGEN + 26 },
+      thickness: 0.6,
+      color: linea,
+    });
+    hoja.drawText(`${site.nombre} · ${site.dominio} · ${site.correo}`, {
+      x: MARGEN,
+      y: MARGEN + 10,
+      size: 9,
+      font: normal,
+      color: gris,
+    });
+    derecha(hoja, `Powered by ${figalo.nombre}`, derechaX, MARGEN + 10, normal, 9, gris);
+  }
 
   return pdf.save();
 }
