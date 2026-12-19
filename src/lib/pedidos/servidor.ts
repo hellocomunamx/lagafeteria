@@ -83,6 +83,23 @@ async function clienteDe(servicio: Servicio, empresa: { id: string; nombre: stri
   return nuevo.id;
 }
 
+/**
+ * El pago de esta sesión ya se completó en Stripe, aunque su aviso aún no
+ * llegue. Abrir otro cobro en ese momento permitiría pagar dos veces.
+ */
+export class CobroYaCompletado extends ErrorStripe {
+  constructor() {
+    super("El pago de este pedido ya se completó y se está confirmando.", 0, "cobro_completado");
+  }
+}
+
+/** ¿La sesión de cobro del pedido ya se pagó (o ya tiene ficha) en Stripe? Si Stripe no responde, false. */
+export async function cobroCompletado(pedido: Pick<Pedido, "stripe_sesion">): Promise<boolean> {
+  if (!pedido.stripe_sesion) return false;
+  const sesion = await stripe<SesionStripe>("GET", `/v1/checkout/sessions/${pedido.stripe_sesion}`).catch(() => null);
+  return sesion?.status === "complete";
+}
+
 /** Página de LaGafetería donde se paga un pedido sin salir del sitio. */
 export const rutaPagar = (pedidoId: string) => `/cuenta/pedidos/${pedidoId}/pagar`;
 
@@ -103,6 +120,7 @@ export async function abrirCobro(
 
   if (pedido.stripe_sesion) {
     const previa = await stripe<SesionStripe>("GET", `/v1/checkout/sessions/${pedido.stripe_sesion}`).catch(() => null);
+    if (previa?.status === "complete") throw new CobroYaCompletado();
     if (previa?.status === "open" && previa.url) return previa.url;
   }
   const sesion = await crearSesionCobro(servicio, pedido, empresa, correo, "hosted_page");
@@ -123,6 +141,7 @@ export async function prepararPagoIncrustado(
   if (pedido.estado !== "por_pagar") throw new ErrorStripe("Este pedido ya no está por pagar.", 0);
   if (pedido.stripe_sesion) {
     const previa = await stripe<SesionStripe>("GET", `/v1/checkout/sessions/${pedido.stripe_sesion}`).catch(() => null);
+    if (previa?.status === "complete") throw new CobroYaCompletado();
     if (previa?.status === "open" && previa.client_secret) return previa.client_secret;
     // Una sesión vieja de la página de Stripe se cierra, para que no queden dos formas de pagar.
     if (previa?.status === "open") await cerrarCobro(pedido);
@@ -355,6 +374,18 @@ export async function marcarPagado(
 }
 
 /**
+ * Termina lo que `marcarPagado` deja después de mover el estado (el saldo de
+ * una compra, los gafetes digitales), por si la primera vez se interrumpió a
+ * medias. Todo es idempotente: si ya estaba hecho, no cambia nada. No vuelve a
+ * mandar correos.
+ */
+export async function completarPagado(servicio: Servicio, pedido: Pedido): Promise<void> {
+  if (pedido.estado !== "pagado") return;
+  if (pedido.tipo === "prepago") await crearSaldos(servicio, pedido);
+  else await activarDigitales(servicio, pedido);
+}
+
+/**
  * Tarjeta autorizada: el pedido queda en espera durante los minutos de gracia.
  * Devuelve false si el pedido ya no estaba por pagar.
  */
@@ -504,9 +535,13 @@ export async function crearSaldos(servicio: Servicio, pedido: Pedido) {
       vence_en: vence.toISOString(),
     }));
   if (!renglones.length) return;
-  const { error } = await servicio.from("saldos").upsert(renglones, { onConflict: "compra_id,renglon", ignoreDuplicates: true });
+  const { data: nuevos, error } = await servicio
+    .from("saldos")
+    .upsert(renglones, { onConflict: "compra_id,renglon", ignoreDuplicates: true })
+    .select("id");
   if (error) throw new Error(error.message);
-  await anotar(servicio, pedido.id, "saldo_creado", { renglones: renglones.length, vence_en: vence.toISOString() });
+  // Solo se anota si de verdad se abonó algo: en un reintento no se repite.
+  if (nuevos?.length) await anotar(servicio, pedido.id, "saldo_creado", { renglones: nuevos.length, vence_en: vence.toISOString() });
 }
 
 /** Si la compra se devolvió, su saldo deja de servir. */

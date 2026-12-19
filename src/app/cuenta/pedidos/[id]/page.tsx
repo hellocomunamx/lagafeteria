@@ -26,8 +26,9 @@ import {
   pasosPedido,
   sigueEnGracia,
 } from "@/lib/pedidos/reglas";
-import { articulosDe, cobrarAutorizados, conceptosDe, instruccionesDePago } from "@/lib/pedidos/servidor";
+import { articulosDe, cobrarAutorizados, cobroCompletado, conceptosDe, instruccionesDePago } from "@/lib/pedidos/servidor";
 import { BotonEnviar } from "@/components/cuenta/BotonEnviar";
+import { RevisarPagoEnUnMomento } from "@/components/cuenta/RevisarPagoEnUnMomento";
 import { DatoCopiable } from "@/components/cuenta/Copiar";
 import { pesos } from "@/lib/precios";
 import { entregaTexto } from "@/lib/site";
@@ -104,6 +105,13 @@ export default async function Pedido({
       ? await servicio.from("pedidos").select("stripe_pago").eq("id", pedido.id).eq("empresa_id", empresa.id).maybeSingle()
       : { data: null };
   const instrucciones = cobro?.stripe_pago ? await instruccionesDePago(cobro.stripe_pago) : null;
+  // Volvió de pagar antes de que llegara el aviso de Stripe: el pago ya está
+  // hecho y se está confirmando. No se ofrece pagar otra vez ni cancelar.
+  const { data: sesion } =
+    estado === "por_pagar" && servicio
+      ? await servicio.from("pedidos").select("stripe_sesion").eq("id", pedido.id).eq("empresa_id", empresa.id).maybeSingle()
+      : { data: null };
+  const confirmando = sesion?.stripe_sesion ? await cobroCompletado(sesion) : false;
   const cerrado = estado === "cancelado" || estado === "reembolsado";
   // Pasos ya cumplidos: hacer el pedido cuenta como el primero.
   const cumplidos = pasos.indexOf(estado === "pago_en_proceso" || estado === "autorizado" ? "por_pagar" : estado) + 1;
@@ -159,16 +167,17 @@ export default async function Pedido({
           <strong>Ya no se puede cambiar: tu pago ya va en camino.</strong> En cuanto se confirme, lo verás aquí. Si necesitas ayuda, escríbenos desde{" "}
           <Link href="/contacto" className="font-semibold underline underline-offset-4">contacto</Link>.
         </p>
-      ) : regreso === "listo" && estado === "por_pagar" ? (
+      ) : confirmando || (regreso === "listo" && estado === "por_pagar") ? (
         <p role="status" className="rounded-tarjeta bg-resaltador/30 p-4 text-sm">
-          <strong>Estamos confirmando tu pago.</strong> Suele tardar unos segundos. Vuelve a cargar esta página en un momento.
+          <strong>Estamos confirmando tu pago.</strong> Suele tardar unos segundos; esta página se actualiza sola.
+          <RevisarPagoEnUnMomento />
         </p>
       ) : null}
 
       <section className="rounded-tarjeta border border-linea bg-white p-5 sm:p-6">
         <p className="font-semibold">{textoEstado[estado] ?? estadosPedido[estado].texto}</p>
 
-        {estado === "por_pagar" ? (
+        {estado === "por_pagar" && !confirmando ? (
           <div className="mt-4 space-y-3">
             <p className="text-sm text-gris">
               {pedido.solo_transferencia

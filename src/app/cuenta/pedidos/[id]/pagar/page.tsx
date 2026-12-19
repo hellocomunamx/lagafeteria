@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { PagoIncrustado } from "@/components/cuenta/PagoIncrustado";
 import { requerirEmpresa } from "@/lib/cuenta/sesion";
 import { pago } from "@/lib/pedidos/reglas";
-import { prepararPagoIncrustado } from "@/lib/pedidos/servidor";
+import { CobroYaCompletado, prepararPagoIncrustado } from "@/lib/pedidos/servidor";
 import { pesos } from "@/lib/precios";
 import { llavePublicaStripe, stripeActivo } from "@/lib/stripe";
 import { clienteServicio } from "@/lib/supabase/publico";
@@ -30,8 +30,9 @@ export default async function Pagar({ params }: { params: Promise<{ id: string }
   let secreto: string;
   try {
     secreto = await prepararPagoIncrustado(servicio, pedido, empresa, usuario.email ?? null);
-  } catch {
-    redirect(`${detalle}?pago=error`);
+  } catch (e) {
+    // Ya pagó y el aviso de Stripe viene en camino: no se abre otro cobro.
+    redirect(`${detalle}?pago=${e instanceof CobroYaCompletado ? "listo" : "error"}`);
   }
   const prepago = pedido.tipo === "prepago";
 

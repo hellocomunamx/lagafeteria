@@ -741,14 +741,14 @@ isOneToOne: true
                   ]
                 },"stripe_eventos": {
                   Row: {
-                    "id": string,"recibido_en": string,"tipo": string
+                    "actualizado_en": string,"error": string | null,"estado": string,"id": string,"intentos": number,"recibido_en": string,"resultado": string | null,"tipo": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id": string,"recibido_en"?: string,"tipo": string
+                    "actualizado_en"?: string,"error"?: string | null,"estado"?: string,"id": string,"intentos"?: number,"recibido_en"?: string,"resultado"?: string | null,"tipo": string
                   }
                   Update: {
-                    "id"?: string,"recibido_en"?: string,"tipo"?: string
+                    "actualizado_en"?: string,"error"?: string | null,"estado"?: string,"id"?: string,"intentos"?: number,"recibido_en"?: string,"resultado"?: string | null,"tipo"?: string
                   }
                   Relationships: [
                     
