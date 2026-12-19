@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Ayudante } from "@/components/Ayudante";
+import { destinosValidos, siguientePaso } from "@/lib/ayuda";
 import { PorQueConstancia } from "@/components/cuenta/PorQueConstancia";
 import { BotonPlantilla } from "@/components/cuenta/BotonPlantilla";
 import { Bloque } from "@/components/cuenta/Entrada";
@@ -12,7 +14,7 @@ import { EtiquetaEstado } from "@/components/cuenta/EtiquetaEstado";
 import { estadoEvento, fechaEvento, hoyIso, nombreTipoEvento, rangoEvento } from "@/lib/eventos";
 
 export default async function Resumen() {
-  const { supabase, usuario, empresa, esEvento } = await requerirEmpresa();
+  const { supabase, usuario, empresa, esEvento, administra } = await requerirEmpresa();
   const contar = (filtro: (q: ReturnType<typeof base>) => ReturnType<typeof base>) =>
     filtro(base()).then((r) => r.count ?? 0);
   const base = () =>
@@ -62,6 +64,18 @@ export default async function Resumen() {
     { hecho: fiscales > 0, texto: "Guarda tus datos de facturación", href: "/cuenta/datos#facturacion", accion: "Agregar datos" },
   ];
 
+  // Gafi da la bienvenida con el siguiente paso. Verificar y guardar datos de
+  // envío o facturación solo lo hace quien administra: a los demás no se les ofrece.
+  const soloAdministra = (href: string) => href.startsWith("/cuenta/verificacion") || href.startsWith("/cuenta/datos");
+  const pendiente = siguientePaso(pasos.filter((p) => administra || !soloAdministra(p.href)));
+  const ayuda = {
+    titulo: pendiente ? "Te acompaño al siguiente paso" : "Todo listo para pedir",
+    texto: pendiente
+      ? `Sigue: ${pendiente.texto.charAt(0).toLowerCase()}${pendiente.texto.slice(1)}. Con eso, tu primer pedido sale sin esperas.`
+      : "Tu cuenta tiene lo necesario. Cuando quieras, cotiza en línea con el precio al momento o revisa tus pedidos.",
+    destinos: destinosValidos([pendiente, { texto: "Cotizar", href: "/cotizar" }, { texto: "Mis pedidos", href: "/cuenta/pedidos" }]),
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -87,6 +101,7 @@ export default async function Resumen() {
           ) : null}
         </p>
       </div>
+      <Ayudante clave="bienvenida" sesion={usuario.id} {...ayuda} />
       {esEvento ? (
         <Link href="/cuenta/evento" className="block rounded-tarjeta border border-linea bg-white p-5 hover:border-tinta">
           <p className="text-sm text-gris">{nombreTipoEvento(empresa.evento_tipo)}</p>

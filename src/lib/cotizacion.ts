@@ -6,6 +6,8 @@ import { grosorTexto } from "./materiales";
 import {
   type Cotizacion,
   envio,
+  envioGratisCon,
+  notaIva,
   nombreModalidad,
   paqueteDistinto,
   paqueteNoIncluye,
@@ -15,6 +17,8 @@ import {
   textoEnvios,
 } from "./precios";
 import { entregaTexto, site } from "./site";
+
+const piezasTexto = (n: number) => `${n.toLocaleString("es-MX")} ${n === 1 ? "gafete" : "gafetes"}`;
 
 export type DatosCotizacion = {
   cotizacion: Cotizacion;
@@ -108,6 +112,50 @@ export function condiciones(d: DatosCotizacion): string[] {
   lista.push(
     `Cotización vigente hasta el ${fechaLarga(vigenciaHasta(d.fecha))}.`,
   );
+  return lista;
+}
+
+/**
+ * Lo que conviene saber antes de pagar: qué subtotal cuenta para el envío
+ * gratis y cuánto falta (comparando el total final, sin empujar a comprar de
+ * más), cuándo empiezan los días de entrega y cuándo se verifica la empresa.
+ * Lo muestran el cotizador y el PDF, con las mismas palabras.
+ */
+export function antesDeComprar(c: Cotizacion): { titulo: string; texto: string }[] {
+  const lista: { titulo: string; texto: string }[] = [];
+  if (c.llevaEnvio && !c.paquete && envio.gratisDesde > 0) {
+    if (c.envioGratis) {
+      lista.push({
+        titulo: "Envío",
+        texto: `Gratis: tus gafetes suman ${pesos(c.subtotal)} antes de envío e IVA, y el envío es gratis desde ${pesos(envio.gratisDesde)}.`,
+      });
+    } else {
+      const otra = envioGratisCon(c);
+      lista.push({
+        titulo: "Envío",
+        texto:
+          `${pesos(envio.tarifa)} ${notaIva}. El envío gratis cuenta solo tus gafetes antes de envío e IVA: hoy suman ${pesos(c.subtotal)} y faltan ${pesos(c.faltaParaEnvioGratis)} para ${pesos(envio.gratisDesde)}.` +
+          (otra
+            ? ` Con ${piezasTexto(otra.piezas)} el envío sería gratis, pero pagarías ${pesos(otra.cotizacion.total)} en total, ${pesos(otra.diferencia)} más que hoy. Pide solo los que necesitas.`
+            : ""),
+      });
+    }
+  }
+  if (c.paquete) {
+    lista.push({ titulo: "Entrega", texto: `Cada pedido que hagas con tu paquete llega en ${entregaTexto}, contados desde que apruebas la vista previa de tus gafetes.` });
+  } else if (c.llevaEnvio) {
+    lista.push({
+      titulo: "Entrega",
+      texto: `${entregaTexto.charAt(0).toUpperCase() + entregaTexto.slice(1)} contados desde que se confirma tu pago y apruebas la vista previa de tus gafetes, no desde que cotizas.`,
+    });
+  } else {
+    lista.push({ titulo: "Activación", texto: "Los gafetes digitales se activan en tu plataforma en cuanto se confirma tu pago y revisamos tu pedido; no llevan envío." });
+  }
+  lista.push({
+    titulo: "Primer pedido",
+    texto:
+      "Antes de tu primer pedido verificamos que los gafetes sean de tu propia empresa y lo revisamos a mano. Si tus gafetes no llevan ninguna marca, quedan listos al instante. Conviene verificar al crear tu cuenta, antes de pagar.",
+  });
   return lista;
 }
 

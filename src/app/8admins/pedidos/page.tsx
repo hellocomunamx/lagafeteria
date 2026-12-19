@@ -4,6 +4,7 @@ import { EstadoPedido } from "@/components/cuenta/EstadoPedido";
 import { RUTA_ADMIN } from "@/lib/admin/ruta";
 import { requerirAdmin } from "@/lib/admin/sesion";
 import { esMetodoPago, fechaHora, metodosPago, requiereRevision } from "@/lib/pedidos/reglas";
+import { avisosPorConciliar } from "@/lib/pedidos/eventos-stripe";
 import { cobrarAutorizados } from "@/lib/pedidos/servidor";
 import { pesos } from "@/lib/precios";
 
@@ -37,13 +38,14 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
   const f = await searchParams;
   const filtro = FILTROS.find((x) => x.id === f.ver);
   const q = (f.q ?? "").trim().slice(0, 60);
-  const [{ data: todos }, { data: empresas }] = await Promise.all([
+  const [{ data: todos }, { data: empresas }, porConciliar] = await Promise.all([
     servicio
       .from("pedidos")
       .select("id, folio, tipo, empresa_id, estado, piezas, total, metodo, primer_pedido, alertas, revisado_en, disputa, creado_en, pagado_en")
       .order("creado_en", { ascending: false })
       .limit(2000),
     servicio.from("empresas").select("id, nombre").limit(5000),
+    avisosPorConciliar(servicio),
   ]);
   const nombreDe = new Map((empresas ?? []).map((e) => [e.id, e.nombre]));
   const cuenta = (estados: string[]) => (todos ?? []).filter((p) => estados.includes(p.estado)).length;
@@ -64,6 +66,28 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-extrabold">Pedidos</h1>
+      {porConciliar.length ? (
+        <section role="alert" className="rounded-tarjeta border border-rojo/30 bg-white p-4 text-sm">
+          <h2 className="font-bold">Avisos de Stripe por conciliar ({porConciliar.length})</h2>
+          <p className="mt-1 text-gris">
+            Fallaron o se quedaron a medias. Stripe los reintenta solo durante tres días; si siguen aquí, revisa el pago en Stripe y el
+            pedido antes de tocar nada. No se devolvió dinero de forma automática.
+          </p>
+          <ul className="mt-3 divide-y divide-linea">
+            {porConciliar.map((a) => (
+              <li key={a.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+                <span>
+                  <code>{a.id}</code> · {a.tipo}
+                  {a.error ? <span className="block text-xs text-gris">{a.error}</span> : null}
+                </span>
+                <span className="text-gris">
+                  {a.estado === "fallido" ? "Falló" : "A medias"} · {a.intentos} {a.intentos === 1 ? "intento" : "intentos"} · {fechaHora(a.actualizado_en)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <nav aria-label="Filtrar pedidos" className="flex flex-wrap gap-2">
         <Link href={liga()} aria-current={filtro ? undefined : "page"} className={chip(!filtro)}>
           Todos ({(todos ?? []).length})

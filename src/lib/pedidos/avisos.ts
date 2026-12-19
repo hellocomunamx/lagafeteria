@@ -1,6 +1,17 @@
 import { centavos, stripe } from "@/lib/stripe";
 import type { MetodoPago } from "./reglas";
-import { anotar, anularSaldos, avisarDisputa, avisarInterno, marcarAutorizado, marcarPagado, type Pedido, type Servicio, soltarAutorizacion } from "./servidor";
+import {
+  anotar,
+  anularSaldos,
+  avisarDisputa,
+  avisarInterno,
+  completarPagado,
+  marcarAutorizado,
+  marcarPagado,
+  type Pedido,
+  type Servicio,
+  soltarAutorizacion,
+} from "./servidor";
 import { pesos } from "@/lib/precios";
 
 /**
@@ -64,6 +75,33 @@ async function pedidoDelPago(servicio: Servicio, pagoId: string | null): Promise
   return pedidoPor(servicio, "id", texto(p?.metadata?.pedido_id));
 }
 
+/**
+ * Un segundo cobro real para un pedido ya pagado: se anota y se avisa una sola
+ * vez por cobro. El dinero NO se devuelve solo: lo decide la administración en
+ * Stripe. Devuelve false si ese cobro ya se había avisado.
+ */
+async function avisarPagoRepetido(servicio: Servicio, pedido: Pedido, pagoId: string, metodo: MetodoPago | null): Promise<boolean> {
+  const { data: previo, error } = await servicio
+    .from("pedido_eventos")
+    .select("id")
+    .eq("pedido_id", pedido.id)
+    .eq("tipo", "pago_repetido")
+    .contains("detalle", { pago: pagoId })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  if (previo?.length) return false;
+  await anotar(servicio, pedido.id, "pago_repetido", { pago: pagoId, metodo, importe: Number(pedido.total) });
+  await avisarInterno(
+    `Pago repetido en ${pedido.folio}: hay que devolverlo`,
+    [
+      `Llegó un segundo pago de ${pesos(Number(pedido.total))} (${metodo ?? "otro método"}) para ${pedido.folio}, que ya estaba pagado.`,
+      `Devuélvelo desde Stripe: pago ${pagoId}.`,
+    ],
+    pedido.id,
+  );
+  return true;
+}
+
 /** Procesa un aviso. Devuelve una palabra que describe lo que hizo, para la bitácora del servidor. */
 export async function procesarAviso(servicio: Servicio, aviso: AvisoStripe): Promise<string> {
   const o = aviso.data.object;
@@ -88,20 +126,15 @@ export async function procesarAviso(servicio: Servicio, aviso: AvisoStripe): Pro
       }
       if (o.payment_status === "paid" || estado === "succeeded") {
         if (await marcarPagado(servicio, pedido, { metodo, pago: pagoId })) return "pagado";
+        // Ya estaba pagado. Se relee: otro aviso o el cobro de la tarjeta pudo moverlo hace un instante.
+        const actual = (await pedidoPor(servicio, "id", pedido.id)) ?? pedido;
         // Ya estaba pagado con otro cobro: por ejemplo, pagó con tarjeta y luego
         // también la ficha de OXXO que había dejado (Stripe no deja anularla).
-        if (pagoId && pedido.stripe_pago && pagoId !== pedido.stripe_pago) {
-          await anotar(servicio, pedido.id, "pago_repetido", { pago: pagoId, metodo, importe: Number(pedido.total) });
-          await avisarInterno(
-            `Pago repetido en ${pedido.folio}: hay que devolverlo`,
-            [
-              `Llegó un segundo pago de ${pesos(Number(pedido.total))} (${metodo ?? "otro método"}) para ${pedido.folio}, que ya estaba pagado.`,
-              `Devuélvelo desde Stripe: pago ${pagoId}.`,
-            ],
-            pedido.id,
-          );
-          return "pago_repetido";
+        if (pagoId && actual.stripe_pago && pagoId !== actual.stripe_pago) {
+          return (await avisarPagoRepetido(servicio, actual, pagoId, metodo)) ? "pago_repetido" : "pago_repetido_ya_avisado";
         }
+        // Es el mismo cobro: si la primera vez se interrumpió a medias, se termina lo que faltó.
+        await completarPagado(servicio, actual);
         return "ya_pagado";
       }
       // OXXO o transferencia: ya hay ficha o instrucciones, pero el dinero no ha llegado.

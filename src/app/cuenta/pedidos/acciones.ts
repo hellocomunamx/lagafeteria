@@ -20,7 +20,7 @@ import {
   sigueEnGracia,
   soloTransferencia,
 } from "@/lib/pedidos/reglas";
-import { abrirCobro, anotar, anularPagoPendiente, avisarInternoDespues, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
+import { abrirCobro, anotar, CobroYaCompletado, cobroCompletado, anularPagoPendiente, avisarInternoDespues, cancelarAutorizado, cerrarCobro, liberarSaldo, marcarPagado, saldoDe } from "@/lib/pedidos/servidor";
 import { cotizarPedido, esModalidad, llevaDigital, llevaImpreso } from "@/lib/pedidos/digital";
 import { stripeActivo } from "@/lib/stripe";
 import { clienteServicio } from "@/lib/supabase/publico";
@@ -330,8 +330,9 @@ export async function pagarPedido(d: FormData) {
   let url: string;
   try {
     url = await abrirCobro(servicio, pedido, empresa, usuario.email ?? null);
-  } catch {
-    redirect(`/cuenta/pedidos/${id}?pago=error`);
+  } catch (e) {
+    // Ya pagó y el aviso de Stripe viene en camino: no se abre otro cobro.
+    redirect(`/cuenta/pedidos/${id}?pago=${e instanceof CobroYaCompletado ? "listo" : "error"}`);
   }
   redirect(url);
 }
@@ -363,6 +364,8 @@ export async function cancelarPedido(d: FormData) {
       if (resultado === "ya_pagada") redirect(`/cuenta/pedidos/${id}?pago=ya_llego`);
       fichaVigente = resultado === "sigue_vigente";
     } else {
+      // Ya pagó y el aviso de Stripe viene en camino: no se cancela a ciegas.
+      if (await cobroCompletado(pedido)) redirect(`/cuenta/pedidos/${id}?pago=listo`);
       await cerrarCobro(pedido);
     }
     const { data: movido } = await servicio

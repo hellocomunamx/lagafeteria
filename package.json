@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:pagos": "node --experimental-transform-types --no-warnings --import ./pruebas/registrar.mjs --test pruebas/*.test.ts",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "node --env-file=.env.production node_modules/@opennextjs/cloudflare/dist/cli/index.js build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"

@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { registrarConversion } from "@/lib/anuncios";
 import { leerOrigen } from "@/lib/origen";
 import { carritoMaximoPiezas } from "@/lib/carrito";
-import { condiciones, nombreArchivo, nuevoFolio, renglones, totales } from "@/lib/cotizacion";
+import { antesDeComprar, condiciones, nombreArchivo, nuevoFolio, renglones, totales } from "@/lib/cotizacion";
 import { grosorTexto, type MaterialId, materiales } from "@/lib/materiales";
 import {
   cotizar,
@@ -26,6 +26,7 @@ import { ArmaPaquete } from "./ArmaPaquete";
 import { BotonAgregar } from "./carrito/BotonAgregar";
 import { IncluyePaquete } from "./IncluyePaquete";
 import { MuestraMaterial } from "./MuestraMaterial";
+import { Personaje } from "./Personaje";
 import { VistaGafete } from "./VistaGafete";
 
 type Estado = { tipo: "inactivo" | "enviando" | "listo" | "error"; mensaje?: string };
@@ -373,7 +374,7 @@ export function Cotizador() {
           </div>
         </fieldset>
 
-        {c.llevaEnvio ? <VistaGafete material={c.material} /> : null}
+        {c.llevaEnvio ? <VistaGafete material={c.material} dosCaras={c.dosCaras} /> : null}
       </div>
 
       <div className="min-w-0 self-start rounded-tarjeta border border-linea bg-white p-6 shadow-sm sm:p-7">
@@ -413,11 +414,20 @@ export function Cotizador() {
             </tbody>
           </table>
 
-          {c.faltaParaEnvioGratis > 0 ? (
-            <p className="mt-4 rounded-tarjeta-chica bg-papel px-4 py-3 text-sm">
-              Te faltan <strong>{pesos(c.faltaParaEnvioGratis)}</strong> para que el envío sea gratis.
-            </p>
-          ) : null}
+          <section aria-labelledby="antes-de-pagar" className="mt-4 rounded-tarjeta-chica bg-papel px-4 py-3 text-sm">
+            <h3 id="antes-de-pagar" className="flex items-center gap-2 font-bold">
+              <Personaje className="size-8 shrink-0" />
+              Antes de pagar
+            </h3>
+            <dl className="mt-1 space-y-1.5">
+              {antesDeComprar(c).map((x) => (
+                <div key={x.titulo}>
+                  <dt className="inline font-semibold">{x.titulo}: </dt>
+                  <dd className="inline">{x.texto}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
           {paquete ? (
             <p className="mt-3 rounded-tarjeta-chica border border-linea px-4 py-3 text-sm">

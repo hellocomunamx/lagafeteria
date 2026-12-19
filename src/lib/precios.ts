@@ -272,6 +272,31 @@ export function cotizar(cantidad: number, opciones: Opciones = {}): Cotizacion {
   };
 }
 
+/**
+ * Con cuántas piezas (con las mismas opciones) el envío sale gratis, y cuánto
+ * se pagaría en total. Sirve para comparar el total final, nunca para empujar
+ * a comprar de más: si no aplica, devuelve null.
+ */
+export function envioGratisCon(c: Cotizacion, opciones: Opciones = {}): { piezas: number; cotizacion: Cotizacion; diferencia: number } | null {
+  if (!c.llevaEnvio || c.paquete || c.envioGratis || envio.gratisDesde <= 0 || c.porPieza <= 0) return null;
+  // El precio por pieza baja con la cantidad: se busca la primera cantidad que llega al umbral.
+  let piezas = Math.max(c.piezas + 1, Math.ceil(envio.gratisDesde / c.porPieza) - 5);
+  let otra = cotizar(piezas, { ...opciones, modalidad: c.modalidad, dosCaras: c.dosCaras, material: c.material?.id });
+  while (!otra.envioGratis && piezas < 100000) {
+    piezas += 1;
+    otra = cotizar(piezas, { ...opciones, modalidad: c.modalidad, dosCaras: c.dosCaras, material: c.material?.id });
+  }
+  // Si con menos piezas ya alcanzaba (por un tramo más barato), se queda la primera que alcanza.
+  while (piezas - 1 > c.piezas) {
+    const menos = cotizar(piezas - 1, { ...opciones, modalidad: c.modalidad, dosCaras: c.dosCaras, material: c.material?.id });
+    if (!menos.envioGratis) break;
+    piezas -= 1;
+    otra = menos;
+  }
+  if (!otra.envioGratis) return null;
+  return { piezas, cotizacion: otra, diferencia: Math.round((otra.total - c.total) * 100) / 100 };
+}
+
 export function rangoTexto(t: Tramo): string {
   return t.hasta === null ? `${t.desde} o más` : `${t.desde} a ${t.hasta}`;
 }
